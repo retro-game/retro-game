@@ -17,7 +17,7 @@ services:
       - ./config/application.properties:/retro-game/config/application.properties
 
   postgres:
-    image: postgres:12.3-alpine
+    image: postgres:18-trixie
     restart: always
     expose:
       - "5432"
@@ -31,11 +31,11 @@ services:
       timeout: 5s
       retries: 30
     volumes:
-      - postgres-data:/var/lib/postgres
+      - postgres-data:/var/lib/postgresql
       - ./sql/schema.sql:/docker-entrypoint-initdb.d/schema.sql
 
   redis:
-    image: redis:6.0-alpine
+    image: redis:8.2-bookworm
     restart: always
     expose:
       - "6379"
