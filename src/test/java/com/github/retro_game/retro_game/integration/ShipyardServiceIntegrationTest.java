@@ -8,7 +8,7 @@ import com.github.retro_game.retro_game.service.ShipyardService;
 import com.github.retro_game.retro_game.service.UserService;
 import com.github.retro_game.retro_game.service.exception.*;
 import org.assertj.core.api.Assertions;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -48,16 +48,18 @@ public class ShipyardServiceIntegrationTest extends IntegrationTest {
     return bodyCreationService.createColony(user, coordinates, now);
   }
 
-  @Test(expected = RequirementsNotMetException.class)
+  @Test
   @Transactional
   public void build_buildingsRequirementsNotMet_noBuildings() {
     var userId = createUser();
     var body = createBody(userId);
     body.setResources(makeResources(1e9, 1e9, 1e9));
-    shipyardService.build(body.getId(), UnitKindDto.ROCKET_LAUNCHER, 1);
+    Assertions.assertThatThrownBy(
+        () -> shipyardService.build(body.getId(), UnitKindDto.ROCKET_LAUNCHER, 1)
+    ).isInstanceOf(RequirementsNotMetException.class);
   }
 
-  @Test(expected = RequirementsNotMetException.class)
+  @Test
   @Transactional
   public void build_buildingsRequirementsNotMet_buildingsTooLow() {
     var userId = createUser();
@@ -65,20 +67,24 @@ public class ShipyardServiceIntegrationTest extends IntegrationTest {
     body.setResources(makeResources(1e9, 1e9, 1e9));
     body.setBuildingLevel(BuildingKind.SHIPYARD, 1);
     body.setBuildingLevel(BuildingKind.MISSILE_SILO, 1); // too low
-    shipyardService.build(body.getId(), UnitKindDto.ANTI_BALLISTIC_MISSILE, 1);
+    Assertions.assertThatThrownBy(
+        () -> shipyardService.build(body.getId(), UnitKindDto.ANTI_BALLISTIC_MISSILE, 1)
+    ).isInstanceOf(RequirementsNotMetException.class);
   }
 
-  @Test(expected = RequirementsNotMetException.class)
+  @Test
   @Transactional
   public void build_technologiesRequirementsNotMet_noTechnologies() {
     var userId = createUser();
     var body = createBody(userId);
     body.setResources(makeResources(1e9, 1e9, 1e9));
     body.setBuildingLevel(BuildingKind.SHIPYARD, 2);
-    shipyardService.build(body.getId(), UnitKindDto.SMALL_CARGO, 1);
+    Assertions.assertThatThrownBy(
+        () -> shipyardService.build(body.getId(), UnitKindDto.SMALL_CARGO, 1)
+    ).isInstanceOf(RequirementsNotMetException.class);
   }
 
-  @Test(expected = RequirementsNotMetException.class)
+  @Test
   @Transactional
   public void build_technologiesRequirementsNotMet_technologiesTooLow() {
     var userId = createUser();
@@ -86,30 +92,36 @@ public class ShipyardServiceIntegrationTest extends IntegrationTest {
     body.setResources(makeResources(1e9, 1e9, 1e9));
     body.setBuildingLevel(BuildingKind.SHIPYARD, 2);
     body.getUser().setTechnologyLevel(TechnologyKind.COMBUSTION_DRIVE, 1); // too low
-    shipyardService.build(body.getId(), UnitKindDto.SMALL_CARGO, 1);
+    Assertions.assertThatThrownBy(
+        () -> shipyardService.build(body.getId(), UnitKindDto.SMALL_CARGO, 1)
+    ).isInstanceOf(RequirementsNotMetException.class);
   }
 
-  @Test(expected = NotEnoughResourcesException.class)
+  @Test
   @Transactional
   public void build_notEnoughResources_oneUnit() {
     var userId = createUser();
     var body = createBody(userId);
     body.setResources(makeResources(1000.0, 0, 0));
     body.setBuildingLevel(BuildingKind.SHIPYARD, 1);
-    shipyardService.build(body.getId(), UnitKindDto.ROCKET_LAUNCHER, 1);
+    Assertions.assertThatThrownBy(
+        () -> shipyardService.build(body.getId(), UnitKindDto.ROCKET_LAUNCHER, 1)
+    ).isInstanceOf(NotEnoughResourcesException.class);
   }
 
-  @Test(expected = NotEnoughResourcesException.class)
+  @Test
   @Transactional
   public void build_notEnoughResources_manyUnits() {
     var userId = createUser();
     var body = createBody(userId);
     body.setResources(makeResources(19_000.0, 0, 0));
     body.setBuildingLevel(BuildingKind.SHIPYARD, 1);
-    shipyardService.build(body.getId(), UnitKindDto.ROCKET_LAUNCHER, 10);
+    Assertions.assertThatThrownBy(
+        () -> shipyardService.build(body.getId(), UnitKindDto.ROCKET_LAUNCHER, 10)
+    ).isInstanceOf(NotEnoughResourcesException.class);
   }
 
-  @Test(expected = TooManyShieldDomesException.class)
+  @Test
   @Transactional
   public void build_tooManyShieldDomes_smallShieldDome() {
     var userId = createUser();
@@ -117,10 +129,12 @@ public class ShipyardServiceIntegrationTest extends IntegrationTest {
     body.setResources(makeResources(1e9, 1e9, 1e9));
     body.setBuildingLevel(BuildingKind.SHIPYARD, 1);
     body.getUser().setTechnologyLevel(TechnologyKind.SHIELDING_TECHNOLOGY, 2);
-    shipyardService.build(body.getId(), UnitKindDto.SMALL_SHIELD_DOME, 2);
+    Assertions.assertThatThrownBy(
+        () -> shipyardService.build(body.getId(), UnitKindDto.SMALL_SHIELD_DOME, 2)
+    ).isInstanceOf(TooManyShieldDomesException.class);
   }
 
-  @Test(expected = TooManyShieldDomesException.class)
+  @Test
   @Transactional
   public void build_tooManyShieldDomes_largeShieldDome() {
     var userId = createUser();
@@ -128,10 +142,12 @@ public class ShipyardServiceIntegrationTest extends IntegrationTest {
     body.setResources(makeResources(1e9, 1e9, 1e9));
     body.setBuildingLevel(BuildingKind.SHIPYARD, 6);
     body.getUser().setTechnologyLevel(TechnologyKind.SHIELDING_TECHNOLOGY, 6);
-    shipyardService.build(body.getId(), UnitKindDto.LARGE_SHIELD_DOME, 2);
+    Assertions.assertThatThrownBy(
+        () -> shipyardService.build(body.getId(), UnitKindDto.LARGE_SHIELD_DOME, 2)
+    ).isInstanceOf(TooManyShieldDomesException.class);
   }
 
-  @Test(expected = ShieldDomeAlreadyBuiltException.class)
+  @Test
   @Transactional
   public void build_shieldDomeAlreadyBuilt_smallShieldDome() {
     var userId = createUser();
@@ -140,10 +156,12 @@ public class ShipyardServiceIntegrationTest extends IntegrationTest {
     body.setBuildingLevel(BuildingKind.SHIPYARD, 1);
     body.getUser().setTechnologyLevel(TechnologyKind.SHIELDING_TECHNOLOGY, 2);
     body.setUnitsCount(UnitKind.SMALL_SHIELD_DOME, 1);
-    shipyardService.build(body.getId(), UnitKindDto.SMALL_SHIELD_DOME, 1);
+    Assertions.assertThatThrownBy(
+        () -> shipyardService.build(body.getId(), UnitKindDto.SMALL_SHIELD_DOME, 1)
+    ).isInstanceOf(ShieldDomeAlreadyBuiltException.class);
   }
 
-  @Test(expected = ShieldDomeAlreadyBuiltException.class)
+  @Test
   @Transactional
   public void build_shieldDomeAlreadyBuilt_largeShieldDome() {
     var userId = createUser();
@@ -152,10 +170,12 @@ public class ShipyardServiceIntegrationTest extends IntegrationTest {
     body.setBuildingLevel(BuildingKind.SHIPYARD, 6);
     body.getUser().setTechnologyLevel(TechnologyKind.SHIELDING_TECHNOLOGY, 6);
     body.setUnitsCount(UnitKind.LARGE_SHIELD_DOME, 1);
-    shipyardService.build(body.getId(), UnitKindDto.LARGE_SHIELD_DOME, 1);
+    Assertions.assertThatThrownBy(
+        () -> shipyardService.build(body.getId(), UnitKindDto.LARGE_SHIELD_DOME, 1)
+    ).isInstanceOf(ShieldDomeAlreadyBuiltException.class);
   }
 
-  @Test(expected = ShieldDomeAlreadyInQueueException.class)
+  @Test
   @Transactional
   public void build_shieldDomeAlreadyInQueue_smallShieldDome() {
     var userId = createUser();
@@ -166,10 +186,12 @@ public class ShipyardServiceIntegrationTest extends IntegrationTest {
     Assertions.assertThatCode(
         () -> shipyardService.build(body.getId(), UnitKindDto.SMALL_SHIELD_DOME, 1)
     ).doesNotThrowAnyException();
-    shipyardService.build(body.getId(), UnitKindDto.SMALL_SHIELD_DOME, 1);
+    Assertions.assertThatThrownBy(
+        () -> shipyardService.build(body.getId(), UnitKindDto.SMALL_SHIELD_DOME, 1)
+    ).isInstanceOf(ShieldDomeAlreadyInQueueException.class);
   }
 
-  @Test(expected = ShieldDomeAlreadyInQueueException.class)
+  @Test
   @Transactional
   public void build_shieldDomeAlreadyInQueue_largeShieldDome() {
     var userId = createUser();
@@ -180,10 +202,12 @@ public class ShipyardServiceIntegrationTest extends IntegrationTest {
     Assertions.assertThatCode(
         () -> shipyardService.build(body.getId(), UnitKindDto.LARGE_SHIELD_DOME, 1)
     ).doesNotThrowAnyException();
-    shipyardService.build(body.getId(), UnitKindDto.LARGE_SHIELD_DOME, 1);
+    Assertions.assertThatThrownBy(
+        () -> shipyardService.build(body.getId(), UnitKindDto.LARGE_SHIELD_DOME, 1)
+    ).isInstanceOf(ShieldDomeAlreadyInQueueException.class);
   }
 
-  @Test(expected = NotEnoughCapacityException.class)
+  @Test
   @Transactional
   public void build_notEnoughCapacity_planetFullABM_ABM() {
     var userId = createUser();
@@ -193,10 +217,12 @@ public class ShipyardServiceIntegrationTest extends IntegrationTest {
     body.setBuildingLevel(BuildingKind.MISSILE_SILO, 4); // 40 capacity
     body.getUser().setTechnologyLevel(TechnologyKind.IMPULSE_DRIVE, 1);
     body.setUnitsCount(UnitKind.ANTI_BALLISTIC_MISSILE, 40);
-    shipyardService.build(body.getId(), UnitKindDto.ANTI_BALLISTIC_MISSILE, 1);
+    Assertions.assertThatThrownBy(
+        () -> shipyardService.build(body.getId(), UnitKindDto.ANTI_BALLISTIC_MISSILE, 1)
+    ).isInstanceOf(NotEnoughCapacityException.class);
   }
 
-  @Test(expected = NotEnoughCapacityException.class)
+  @Test
   @Transactional
   public void build_notEnoughCapacity_planetFullABM_IPM() {
     var userId = createUser();
@@ -206,10 +232,12 @@ public class ShipyardServiceIntegrationTest extends IntegrationTest {
     body.setBuildingLevel(BuildingKind.MISSILE_SILO, 4); // 40 capacity
     body.getUser().setTechnologyLevel(TechnologyKind.IMPULSE_DRIVE, 1);
     body.setUnitsCount(UnitKind.ANTI_BALLISTIC_MISSILE, 39);
-    shipyardService.build(body.getId(), UnitKindDto.INTERPLANETARY_MISSILE, 1);
+    Assertions.assertThatThrownBy(
+        () -> shipyardService.build(body.getId(), UnitKindDto.INTERPLANETARY_MISSILE, 1)
+    ).isInstanceOf(NotEnoughCapacityException.class);
   }
 
-  @Test(expected = NotEnoughCapacityException.class)
+  @Test
   @Transactional
   public void build_notEnoughCapacity_planetFullIPM_ABM() {
     var userId = createUser();
@@ -219,10 +247,12 @@ public class ShipyardServiceIntegrationTest extends IntegrationTest {
     body.setBuildingLevel(BuildingKind.MISSILE_SILO, 4); // 40 capacity
     body.getUser().setTechnologyLevel(TechnologyKind.IMPULSE_DRIVE, 1);
     body.setUnitsCount(UnitKind.INTERPLANETARY_MISSILE, 20);
-    shipyardService.build(body.getId(), UnitKindDto.ANTI_BALLISTIC_MISSILE, 1);
+    Assertions.assertThatThrownBy(
+        () -> shipyardService.build(body.getId(), UnitKindDto.ANTI_BALLISTIC_MISSILE, 1)
+    ).isInstanceOf(NotEnoughCapacityException.class);
   }
 
-  @Test(expected = NotEnoughCapacityException.class)
+  @Test
   @Transactional
   public void build_notEnoughCapacity_planetFullIPM_IPM() {
     var userId = createUser();
@@ -232,10 +262,12 @@ public class ShipyardServiceIntegrationTest extends IntegrationTest {
     body.setBuildingLevel(BuildingKind.MISSILE_SILO, 4); // 40 capacity
     body.getUser().setTechnologyLevel(TechnologyKind.IMPULSE_DRIVE, 1);
     body.setUnitsCount(UnitKind.INTERPLANETARY_MISSILE, 20);
-    shipyardService.build(body.getId(), UnitKindDto.INTERPLANETARY_MISSILE, 1);
+    Assertions.assertThatThrownBy(
+        () -> shipyardService.build(body.getId(), UnitKindDto.INTERPLANETARY_MISSILE, 1)
+    ).isInstanceOf(NotEnoughCapacityException.class);
   }
 
-  @Test(expected = NotEnoughCapacityException.class)
+  @Test
   @Transactional
   public void build_notEnoughCapacity_planetFullMixed_ABM() {
     var userId = createUser();
@@ -246,10 +278,12 @@ public class ShipyardServiceIntegrationTest extends IntegrationTest {
     body.getUser().setTechnologyLevel(TechnologyKind.IMPULSE_DRIVE, 1);
     body.setUnitsCount(UnitKind.ANTI_BALLISTIC_MISSILE, 20);
     body.setUnitsCount(UnitKind.INTERPLANETARY_MISSILE, 10);
-    shipyardService.build(body.getId(), UnitKindDto.ANTI_BALLISTIC_MISSILE, 1);
+    Assertions.assertThatThrownBy(
+        () -> shipyardService.build(body.getId(), UnitKindDto.ANTI_BALLISTIC_MISSILE, 1)
+    ).isInstanceOf(NotEnoughCapacityException.class);
   }
 
-  @Test(expected = NotEnoughCapacityException.class)
+  @Test
   @Transactional
   public void build_notEnoughCapacity_planetFullMixed_IPM() {
     var userId = createUser();
@@ -260,10 +294,12 @@ public class ShipyardServiceIntegrationTest extends IntegrationTest {
     body.getUser().setTechnologyLevel(TechnologyKind.IMPULSE_DRIVE, 1);
     body.setUnitsCount(UnitKind.ANTI_BALLISTIC_MISSILE, 19);
     body.setUnitsCount(UnitKind.INTERPLANETARY_MISSILE, 10);
-    shipyardService.build(body.getId(), UnitKindDto.INTERPLANETARY_MISSILE, 1);
+    Assertions.assertThatThrownBy(
+        () -> shipyardService.build(body.getId(), UnitKindDto.INTERPLANETARY_MISSILE, 1)
+    ).isInstanceOf(NotEnoughCapacityException.class);
   }
 
-  @Test(expected = NotEnoughCapacityException.class)
+  @Test
   @Transactional
   public void build_notEnoughCapacity_planetAndQueueFull_ABM() {
     var userId = createUser();
@@ -280,10 +316,12 @@ public class ShipyardServiceIntegrationTest extends IntegrationTest {
     Assertions.assertThatCode(
         () -> shipyardService.build(body.getId(), UnitKindDto.ANTI_BALLISTIC_MISSILE, 10)
     ).doesNotThrowAnyException();
-    shipyardService.build(body.getId(), UnitKindDto.ANTI_BALLISTIC_MISSILE, 1);
+    Assertions.assertThatThrownBy(
+        () -> shipyardService.build(body.getId(), UnitKindDto.ANTI_BALLISTIC_MISSILE, 1)
+    ).isInstanceOf(NotEnoughCapacityException.class);
   }
 
-  @Test(expected = NotEnoughCapacityException.class)
+  @Test
   @Transactional
   public void build_notEnoughCapacity_planetAndQueueFull_IPM() {
     var userId = createUser();
@@ -300,6 +338,8 @@ public class ShipyardServiceIntegrationTest extends IntegrationTest {
     Assertions.assertThatCode(
         () -> shipyardService.build(body.getId(), UnitKindDto.ANTI_BALLISTIC_MISSILE, 9)
     ).doesNotThrowAnyException();
-    shipyardService.build(body.getId(), UnitKindDto.INTERPLANETARY_MISSILE, 1);
+    Assertions.assertThatThrownBy(
+        () -> shipyardService.build(body.getId(), UnitKindDto.INTERPLANETARY_MISSILE, 1)
+    ).isInstanceOf(NotEnoughCapacityException.class);
   }
 }
