@@ -7,7 +7,7 @@ RUN \
     build-essential \
     cmake \
     maven \
-    openjdk-21-jdk && \
+    openjdk-25-jdk && \
   rm -rf /var/lib/apt/lists/*
 # Build the battle engine.
 COPY battle-engine battle-engine
@@ -24,7 +24,7 @@ WORKDIR /retro-game
 # Install packages needed to run the game.
 RUN \
   apt-get update && \
-  apt-get install -y --no-install-recommends openjdk-21-jre-headless && \
+  apt-get install -y --no-install-recommends openjdk-25-jre-headless && \
   rm -rf /var/lib/apt/lists/* && \
   # Create a user to run the game.
   useradd --system --no-create-home --shell /usr/sbin/nologin retro-game

@@ -7,11 +7,11 @@ RUN apk --no-cache add \
   make \
   maven \
   musl-dev \
-  openjdk21-jdk
+  openjdk25-jdk
 # Build the battle engine.
 COPY battle-engine battle-engine
 RUN \
-  JAVA_HOME=/usr/lib/jvm/java-21-openjdk cmake -B build -DCMAKE_BUILD_TYPE=Release battle-engine && \
+  JAVA_HOME=/usr/lib/jvm/java-25-openjdk cmake -B build -DCMAKE_BUILD_TYPE=Release battle-engine && \
   cmake --build build
 # Build the game.
 COPY pom.xml .
@@ -24,7 +24,7 @@ WORKDIR /retro-game
 RUN \
   apk --no-cache add \
     libstdc++ \
-    openjdk21-jre-headless && \
+    openjdk25-jre-headless && \
   # Create a user to run the game.
   adduser -S -D -H retro-game
 COPY --from=builder /retro-game-src/build/libBattleEngine.so .
