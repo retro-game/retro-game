@@ -1,31 +1,34 @@
 FROM debian:trixie-slim AS builder
 WORKDIR /retro-game-src
-COPY . .
+# Install packages needed to build the game.
 RUN \
-  # Install packages needed to build the game.
   apt-get update && \
-  apt-get install -y \
+  apt-get install -y --no-install-recommends \
     build-essential \
     cmake \
     maven \
     openjdk-21-jdk && \
-  rm -rf /var/lib/apt/lists/* && \
-  # Build the battle engine.
+  rm -rf /var/lib/apt/lists/*
+# Build the battle engine.
+COPY battle-engine battle-engine
+RUN \
   JAVA_HOME="$(dirname $(dirname $(readlink -f $(which java))))" cmake -B build -DCMAKE_BUILD_TYPE=Release battle-engine && \
-  cmake --build build && \
-  # Build the game.
-  mvn -B -DskipTests package && \
-  rm -rf ~/.m2
+  cmake --build build
+# Build the game.
+COPY pom.xml .
+COPY src src
+RUN --mount=type=cache,target=/root/.m2 mvn -B -DskipTests package
 
 FROM debian:trixie-slim
 WORKDIR /retro-game
-COPY --from=0 /retro-game-src/build/libBattleEngine.so .
-COPY --from=0 /retro-game-src/target/retro-game-*.jar retro-game.jar
+# Install packages needed to run the game.
 RUN \
-  # Install packages needed to run the game.
   apt-get update && \
-  apt-get install -y openjdk-21-jre-headless && \
+  apt-get install -y --no-install-recommends openjdk-21-jre-headless && \
   rm -rf /var/lib/apt/lists/* && \
-  # Change the permissions of the artifacts.
-  chmod 400 *
+  # Create a user to run the game.
+  useradd --system --no-create-home --shell /usr/sbin/nologin retro-game
+COPY --from=builder /retro-game-src/build/libBattleEngine.so .
+COPY --from=builder /retro-game-src/target/retro-game-*.jar retro-game.jar
+USER retro-game
 CMD ["java", "-Djava.library.path=.", "-jar", "retro-game.jar"]
