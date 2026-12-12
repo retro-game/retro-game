@@ -1,4 +1,4 @@
-FROM debian:bullseye-slim AS builder
+FROM debian:trixie-slim AS builder
 WORKDIR /retro-game-src
 COPY . .
 RUN \
@@ -8,7 +8,7 @@ RUN \
     build-essential \
     cmake \
     maven \
-    openjdk-17-jdk && \
+    openjdk-21-jdk && \
   rm -rf /var/lib/apt/lists/* && \
   # Build the battle engine.
   JAVA_HOME="$(dirname $(dirname $(readlink -f $(which java))))" cmake -B build -DCMAKE_BUILD_TYPE=Release battle-engine && \
@@ -17,14 +17,14 @@ RUN \
   mvn -B -DskipTests package && \
   rm -rf ~/.m2
 
-FROM debian:bullseye-slim
+FROM debian:trixie-slim
 WORKDIR /retro-game
 COPY --from=0 /retro-game-src/build/libBattleEngine.so .
 COPY --from=0 /retro-game-src/target/retro-game-*.jar retro-game.jar
 RUN \
   # Install packages needed to run the game.
   apt-get update && \
-  apt-get install -y openjdk-17-jre-headless && \
+  apt-get install -y openjdk-21-jre-headless && \
   rm -rf /var/lib/apt/lists/* && \
   # Change the permissions of the artifacts.
   chmod 400 *
