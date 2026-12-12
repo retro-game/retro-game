@@ -1,3 +1,7 @@
+.git/
+build/
+config/
+target/
 docker-compose*.yml
 Dockerfile*
 LICENSE

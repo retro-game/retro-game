@@ -1,26 +1,33 @@
 FROM alpine:3.24 AS builder
 WORKDIR /retro-game-src
-COPY . .
+# Install packages needed to build the game.
+RUN apk --no-cache add \
+  cmake \
+  g++ \
+  make \
+  maven \
+  musl-dev \
+  openjdk21-jdk
+# Build the battle engine.
+COPY battle-engine battle-engine
 RUN \
-  # Install packages needed to build the game.
-  apk update && \
-  apk --no-cache add \
-    cmake \
-    g++ \
-    make \
-    maven \
-    musl-dev \
-    openjdk21-jdk && \
-  # Build the battle engine.
   JAVA_HOME=/usr/lib/jvm/java-21-openjdk cmake -B build -DCMAKE_BUILD_TYPE=Release battle-engine && \
-  cmake --build build && \
-  # Build the game.
-  mvn -B -DskipTests package
+  cmake --build build
+# Build the game.
+COPY pom.xml .
+COPY src src
+RUN --mount=type=cache,target=/root/.m2 mvn -B -DskipTests package
 
 FROM alpine:3.24
 WORKDIR /retro-game
-COPY --from=0 /retro-game-src/build/libBattleEngine.so .
-COPY --from=0 /retro-game-src/target/retro-game-*.jar retro-game.jar
-COPY --from=0 /usr/lib/jvm/default-jvm/ /usr/lib/jvm/default-jvm/
-ENV PATH=${PATH}:/usr/lib/jvm/default-jvm/bin
+# Install packages needed to run the game.
+RUN \
+  apk --no-cache add \
+    libstdc++ \
+    openjdk21-jre-headless && \
+  # Create a user to run the game.
+  adduser -S -D -H retro-game
+COPY --from=builder /retro-game-src/build/libBattleEngine.so .
+COPY --from=builder /retro-game-src/target/retro-game-*.jar retro-game.jar
+USER retro-game
 CMD ["java", "-Djava.library.path=.", "-jar", "retro-game.jar"]
