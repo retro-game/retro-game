@@ -1,18 +1,15 @@
 package com.github.retro_game.retro_game.entity;
 
-import com.vladmihalcea.hibernate.type.array.IntArrayType;
-import com.vladmihalcea.hibernate.type.array.LongArrayType;
-import org.hibernate.annotations.Type;
-import org.hibernate.annotations.TypeDef;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.annotations.SortNatural;
+import org.hibernate.type.SqlTypes;
 import org.springframework.data.domain.Sort;
 
-import javax.persistence.*;
+import jakarta.persistence.*;
 import java.util.*;
 
 @Entity
 @Table(name = "users")
-@TypeDef(name = "int-array", typeClass = IntArrayType.class)
-@TypeDef(name = "long-array", typeClass = LongArrayType.class)
 public class User {
   @Column(name = "id")
   @Id
@@ -89,16 +86,16 @@ public class User {
   private boolean forcedVacation;
 
   @Column(name = "technologies", nullable = false)
-  @Type(type = "int-array")
+  @JdbcTypeCode(SqlTypes.ARRAY)
   private int[] technologiesArray;
 
   @Column(name = "technology_queue", nullable = false)
-  @Type(type = "long-array")
+  @JdbcTypeCode(SqlTypes.ARRAY)
   private long[] technologyQueueArray;
 
   @OneToMany(mappedBy = "user")
   @MapKey(name = "id")
-  @OrderBy("id")
+  @SortNatural
   private SortedMap<Long, Body> bodies;
 
   @JoinTable(

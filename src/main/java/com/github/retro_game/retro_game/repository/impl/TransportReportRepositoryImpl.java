@@ -8,10 +8,10 @@ import com.github.retro_game.retro_game.repository.TransportReportRepositoryCust
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 
-import javax.persistence.EntityManager;
-import javax.persistence.TypedQuery;
-import javax.persistence.criteria.*;
-import java.math.BigInteger;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.TypedQuery;
+import jakarta.persistence.criteria.*;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
@@ -124,11 +124,11 @@ class TransportReportRepositoryImpl implements TransportReportRepositoryCustom {
     var reports = new ArrayList<TransportReportAndPointsDto>(rows.size());
     for (var row : rows) {
       var r = (Object[]) row;
-      var id = ((BigInteger) r[0]).longValue();
-      var userId = ((BigInteger) r[1]).longValue();
-      var at = (Date) r[2];
+      var id = (long) r[0];
+      var userId = (long) r[1];
+      var at = Date.from((Instant) r[2]);
       var kind = TransportKindDto.values()[(int) r[3]];
-      var partnerId = r[4] == null ? null : ((BigInteger) r[4]).longValue();
+      var partnerId = (Long) r[4];
       var partnerName = (String) r[5];
       var startGalaxy = (int) r[6];
       var startSystem = (int) r[7];
@@ -141,8 +141,8 @@ class TransportReportRepositoryImpl implements TransportReportRepositoryCustom {
       var metal = (double) r[14];
       var crystal = (double) r[15];
       var deuterium = (double) r[16];
-      var userPoints = ((BigInteger) r[17]).longValue();
-      var partnerPoints = ((BigInteger) r[18]).longValue();
+      var userPoints = (long) r[17];
+      var partnerPoints = (long) r[18];
       var start = new CoordinatesDto(startGalaxy, startSystem, startPosition, startKind);
       var target = new CoordinatesDto(targetGalaxy, targetSystem, targetPosition, targetKind);
       var resources = new ResourcesDto(metal, crystal, deuterium);

@@ -1,10 +1,9 @@
 package com.github.retro_game.retro_game.entity;
 
-import com.vladmihalcea.hibernate.type.array.IntArrayType;
-import org.hibernate.annotations.Type;
-import org.hibernate.annotations.TypeDef;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
-import javax.persistence.*;
+import jakarta.persistence.*;
 import java.util.Arrays;
 import java.util.Date;
 import java.util.EnumMap;
@@ -12,7 +11,6 @@ import java.util.Map;
 
 @Entity
 @Table(name = "flights")
-@TypeDef(name = "int-array", typeClass = IntArrayType.class)
 public class Flight {
   @Column(name = "id")
   @Id
@@ -76,7 +74,7 @@ public class Flight {
   private Resources resources;
 
   @Column(name = "units", nullable = false)
-  @Type(type = "int-array")
+  @JdbcTypeCode(SqlTypes.ARRAY)
   private int[] unitsArray;
 
   @Column(name = "main_target", updatable = false)

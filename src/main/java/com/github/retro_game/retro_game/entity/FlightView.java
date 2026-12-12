@@ -1,16 +1,14 @@
 package com.github.retro_game.retro_game.entity;
 
-import com.vladmihalcea.hibernate.type.array.IntArrayType;
-import org.hibernate.annotations.Type;
-import org.hibernate.annotations.TypeDef;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
-import javax.persistence.*;
+import jakarta.persistence.*;
 import java.util.Date;
 import java.util.EnumMap;
 
 @Entity
 @Table(name = "flight_view")
-@TypeDef(name = "int-array", typeClass = IntArrayType.class)
 public class FlightView {
   @Column(name = "id")
   @Id
@@ -73,7 +71,7 @@ public class FlightView {
   private Resources resources;
 
   @Column(name = "units", nullable = false, insertable = false, updatable = false)
-  @Type(type = "int-array")
+  @JdbcTypeCode(SqlTypes.ARRAY)
   private int[] unitsArray;
 
   public EnumMap<UnitKind, Integer> getUnits() {

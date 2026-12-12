@@ -20,7 +20,8 @@ public interface StatisticsRepositoryBase<T extends Statistics> extends JpaRepos
       "extract(hour from s.at) = 0 order by s.at", nativeQuery = true)
   List<T> getLastMonthByUserId(long userId);
 
-  @Query("select s from #{#entityName} s where s.key.userId = ?1 and extract(dow from s.key.at) = 0 and " +
+  // HQL numbers the days of the week from 1, which is Sunday.
+  @Query("select s from #{#entityName} s where s.key.userId = ?1 and extract(day of week from s.key.at) = 1 and " +
       "extract(hour from s.key.at) = 0 order by s.key.at")
   List<T> getAllTimeByUserId(long userId);
 
