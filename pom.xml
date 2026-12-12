@@ -19,42 +19,52 @@
   <description>Retro Game</description>
 
   <properties>
+    <commons-lang3.version>3.22.0</commons-lang3.version>
+    <guava.version>33.8.0-jre</guava.version>
+    <hibernate-types.version>2.21.1</hibernate-types.version>
     <java.version>17</java.version>
     <lombok.version>1.18.48</lombok.version>
+    <maven-resources-plugin.version>3.5.0</maven-resources-plugin.version>
+    <postgresql.version>42.7.15</postgresql.version>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
+    <spring-session.version>2.7.4</spring-session.version>
+    <testcontainers.version>1.21.4</testcontainers.version>
+    <thymeleaf-extras-springsecurity.version>3.0.5.RELEASE</thymeleaf-extras-springsecurity.version>
+    <thymeleaf-layout-dialect.version>4.0.1</thymeleaf-layout-dialect.version>
+    <vavr.version>1.1.0</vavr.version>
   </properties>
 
   <dependencies>
     <dependency>
       <groupId>com.google.guava</groupId>
       <artifactId>guava</artifactId>
-      <version>33.8.0-jre</version>
+      <version>${guava.version}</version>
     </dependency>
     <dependency>
       <groupId>com.vladmihalcea</groupId>
       <artifactId>hibernate-types-55</artifactId>
-      <version>2.21.1</version>
+      <version>${hibernate-types.version}</version>
     </dependency>
     <dependency>
       <groupId>io.vavr</groupId>
       <artifactId>vavr</artifactId>
-      <version>1.1.0</version>
+      <version>${vavr.version}</version>
     </dependency>
     <dependency>
       <groupId>nz.net.ultraq.thymeleaf</groupId>
       <artifactId>thymeleaf-layout-dialect</artifactId>
-      <version>4.0.1</version>
+      <version>${thymeleaf-layout-dialect.version}</version>
     </dependency>
     <dependency>
       <groupId>org.apache.commons</groupId>
       <artifactId>commons-lang3</artifactId>
-      <version>3.22.0</version>
+      <version>${commons-lang3.version}</version>
     </dependency>
     <dependency>
       <groupId>org.postgresql</groupId>
       <artifactId>postgresql</artifactId>
-      <version>42.7.15</version>
+      <version>${postgresql.version}</version>
     </dependency>
     <dependency>
       <groupId>org.projectlombok</groupId>
@@ -102,18 +112,18 @@
     <dependency>
       <groupId>org.springframework.session</groupId>
       <artifactId>spring-session-data-redis</artifactId>
-      <version>2.7.4</version>
+      <version>${spring-session.version}</version>
     </dependency>
     <dependency>
       <groupId>org.testcontainers</groupId>
       <artifactId>postgresql</artifactId>
-      <version>1.21.4</version>
+      <version>${testcontainers.version}</version>
       <scope>test</scope>
     </dependency>
     <dependency>
       <groupId>org.thymeleaf.extras</groupId>
       <artifactId>thymeleaf-extras-springsecurity5</artifactId>
-      <version>3.0.5.RELEASE</version>
+      <version>${thymeleaf-extras-springsecurity.version}</version>
     </dependency>
   </dependencies>
 
@@ -139,7 +149,7 @@
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-resources-plugin</artifactId>
-        <version>3.5.0</version>
+        <version>${maven-resources-plugin.version}</version>
         <configuration>
           <propertiesEncoding>UTF-8</propertiesEncoding>
           <nonFilteredFileExtensions>
