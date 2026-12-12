@@ -23,6 +23,5 @@ public class UserPasswordResetToken {
   private String encryptedToken;
 
   @Column(name = "expire_at", nullable = false)
-  @Temporal(TemporalType.TIMESTAMP)
   private Date expireAt;
 }

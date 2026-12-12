@@ -4,7 +4,7 @@ import com.github.retro_game.retro_game.dto.*;
 import com.github.retro_game.retro_game.entity.Statistics;
 import com.github.retro_game.retro_game.entity.User;
 import com.github.retro_game.retro_game.repository.*;
-import org.springframework.lang.Nullable;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
 import jakarta.annotation.PostConstruct;

@@ -21,7 +21,6 @@ public class CombatReport {
   private UUID id;
 
   @Column(name = "at", nullable = false, updatable = false)
-  @Temporal(TemporalType.TIMESTAMP)
   @Getter
   private Date at;
 

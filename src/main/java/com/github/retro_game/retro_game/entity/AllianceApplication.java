@@ -20,7 +20,6 @@ public class AllianceApplication {
   private User user;
 
   @Column(name = "at", nullable = false, updatable = false)
-  @Temporal(TemporalType.TIMESTAMP)
   private Date at;
 
   @Column(name = "application_text", nullable = false, updatable = false)

@@ -8,7 +8,7 @@ import com.github.retro_game.retro_game.entity.BattleResult;
 import com.github.retro_game.retro_game.entity.CombatReport;
 import com.github.retro_game.retro_game.entity.Resources;
 import com.github.retro_game.retro_game.service.CombatReportService;
-import org.springframework.lang.Nullable;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Date;
 import java.util.List;

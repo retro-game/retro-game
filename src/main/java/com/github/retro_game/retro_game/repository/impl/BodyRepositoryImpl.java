@@ -5,7 +5,7 @@ import com.github.retro_game.retro_game.entity.Coordinates;
 import com.github.retro_game.retro_game.entity.CoordinatesKind;
 import com.github.retro_game.retro_game.entity.User;
 import com.github.retro_game.retro_game.repository.BodyRepositoryCustom;
-import org.springframework.lang.Nullable;
+import org.jspecify.annotations.Nullable;
 
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.NoResultException;

@@ -16,11 +16,9 @@ public class PrangerEntry {
   private User user;
 
   @Column(name = "at", nullable = false, updatable = false)
-  @Temporal(TemporalType.TIMESTAMP)
   private Date at;
 
   @Column(name = "until", nullable = false, updatable = false)
-  @Temporal(TemporalType.TIMESTAMP)
   private Date until;
 
   @Column(name = "reason", nullable = false, updatable = false)

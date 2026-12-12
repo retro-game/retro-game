@@ -11,9 +11,9 @@ import com.github.retro_game.retro_game.entity.Resources;
 import com.github.retro_game.retro_game.repository.CombatReportRepository;
 import com.github.retro_game.retro_game.security.CustomUser;
 import com.github.retro_game.retro_game.service.exception.ReportDoesNotExistException;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.lang.Nullable;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 

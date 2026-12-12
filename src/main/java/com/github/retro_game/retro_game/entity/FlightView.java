@@ -49,19 +49,15 @@ public class FlightView {
   private Long partyId;
 
   @Column(name = "departure_at", nullable = false, insertable = false, updatable = false)
-  @Temporal(TemporalType.TIMESTAMP)
   private Date departureAt;
 
   @Column(name = "arrival_at", insertable = false, updatable = false)
-  @Temporal(TemporalType.TIMESTAMP)
   private Date arrivalAt;
 
   @Column(name = "return_at", nullable = false, insertable = false, updatable = false)
-  @Temporal(TemporalType.TIMESTAMP)
   private Date returnAt;
 
   @Column(name = "hold_until", insertable = false, updatable = false)
-  @Temporal(TemporalType.TIMESTAMP)
   private Date holdUntil;
 
   @Column(name = "mission", nullable = false, insertable = false, updatable = false)

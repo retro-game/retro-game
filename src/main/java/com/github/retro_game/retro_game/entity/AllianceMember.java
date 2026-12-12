@@ -14,7 +14,6 @@ public class AllianceMember {
   private AllianceRank rank;
 
   @Column(name = "joined_at", nullable = false, updatable = false)
-  @Temporal(TemporalType.TIMESTAMP)
   private Date joinedAt;
 
   public Alliance getAlliance() {

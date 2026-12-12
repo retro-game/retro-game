@@ -29,35 +29,27 @@ public class User {
   private int roles;
 
   @Column(name = "private_received_messages_seen_at", nullable = false)
-  @Temporal(TemporalType.TIMESTAMP)
   private Date privateReceivedMessagesSeenAt;
 
   @Column(name = "alliance_messages_seen_at", nullable = false)
-  @Temporal(TemporalType.TIMESTAMP)
   private Date allianceMessagesSeenAt;
 
   @Column(name = "broadcast_messages_seen_at", nullable = false)
-  @Temporal(TemporalType.TIMESTAMP)
   private Date broadcastMessagesSeenAt;
 
   @Column(name = "combat_reports_seen_at", nullable = false)
-  @Temporal(TemporalType.TIMESTAMP)
   private Date combatReportsSeenAt;
 
   @Column(name = "espionage_reports_seen_at", nullable = false)
-  @Temporal(TemporalType.TIMESTAMP)
   private Date espionageReportsSeenAt;
 
   @Column(name = "harvest_reports_seen_at", nullable = false)
-  @Temporal(TemporalType.TIMESTAMP)
   private Date harvestReportsSeenAt;
 
   @Column(name = "transport_reports_seen_at", nullable = false)
-  @Temporal(TemporalType.TIMESTAMP)
   private Date transportReportsSeenAt;
 
   @Column(name = "other_reports_seen_at", nullable = false)
-  @Temporal(TemporalType.TIMESTAMP)
   private Date otherReportsSeenAt;
 
   @Column(name = "language", nullable = false)
@@ -79,7 +71,6 @@ public class User {
   private int flags;
 
   @Column(name = "vacation_until")
-  @Temporal(TemporalType.TIMESTAMP)
   private Date vacationUntil;
 
   @Column(name = "forced_vacation", nullable = false)

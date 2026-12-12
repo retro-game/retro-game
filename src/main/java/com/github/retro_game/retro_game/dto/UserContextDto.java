@@ -1,6 +1,6 @@
 package com.github.retro_game.retro_game.dto;
 
-import org.springframework.lang.Nullable;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Date;
 import java.util.List;

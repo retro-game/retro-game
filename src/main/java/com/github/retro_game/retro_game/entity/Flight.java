@@ -52,19 +52,15 @@ public class Flight {
   private Party party;
 
   @Column(name = "departure_at", nullable = false, updatable = false)
-  @Temporal(TemporalType.TIMESTAMP)
   private Date departureAt;
 
   @Column(name = "arrival_at")
-  @Temporal(TemporalType.TIMESTAMP)
   private Date arrivalAt;
 
   @Column(name = "return_at", nullable = false)
-  @Temporal(TemporalType.TIMESTAMP)
   private Date returnAt;
 
   @Column(name = "hold_until")
-  @Temporal(TemporalType.TIMESTAMP)
   private Date holdUntil;
 
   @Column(name = "mission", nullable = false, updatable = false)

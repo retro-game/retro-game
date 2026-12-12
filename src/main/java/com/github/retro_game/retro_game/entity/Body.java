@@ -26,11 +26,9 @@ public class Body implements Serializable {
   private String name;
 
   @Column(name = "created_at", nullable = false, updatable = false)
-  @Temporal(TemporalType.TIMESTAMP)
   private Date createdAt;
 
   @Column(name = "updated_at", nullable = false)
-  @Temporal(TemporalType.TIMESTAMP)
   private Date updatedAt;
 
   @Column(name = "diameter", nullable = false, updatable = false)
@@ -52,11 +50,9 @@ public class Body implements Serializable {
   private ProductionFactors productionFactors;
 
   @Column(name = "last_jump_at")
-  @Temporal(TemporalType.TIMESTAMP)
   private Date lastJumpAt;
 
   @Column(name = "shipyard_start_at")
-  @Temporal(TemporalType.TIMESTAMP)
   private Date shipyardStartAt;
 
   @Column(name = "buildings", nullable = false)

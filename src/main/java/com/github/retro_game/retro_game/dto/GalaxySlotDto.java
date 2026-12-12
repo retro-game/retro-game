@@ -1,6 +1,6 @@
 package com.github.retro_game.retro_game.dto;
 
-import org.springframework.lang.Nullable;
+import org.jspecify.annotations.Nullable;
 
 public record GalaxySlotDto(long userId, String userName, int rank, boolean onVacation, boolean banned,
                             NoobProtectionRankDto noobProtectionRank,

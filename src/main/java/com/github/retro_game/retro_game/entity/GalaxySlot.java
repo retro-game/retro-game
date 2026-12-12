@@ -22,7 +22,6 @@ public class GalaxySlot {
   private String userName;
 
   @Column(name = "vacation_until", insertable = false, updatable = false)
-  @Temporal(TemporalType.TIMESTAMP)
   private Date vacationUntil;
 
   @Column(name = "forced_vacation", nullable = false, insertable = false, updatable = false)

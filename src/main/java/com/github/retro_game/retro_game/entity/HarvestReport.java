@@ -19,7 +19,6 @@ public class HarvestReport {
   private boolean deleted;
 
   @Column(name = "at", nullable = false, updatable = false)
-  @Temporal(TemporalType.TIMESTAMP)
   private Date at;
 
   @Embedded

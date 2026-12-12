@@ -2,7 +2,7 @@ package com.github.retro_game.retro_game.cache;
 
 import com.github.retro_game.retro_game.entity.Alliance;
 import com.github.retro_game.retro_game.repository.AllianceRepository;
-import org.springframework.lang.Nullable;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
 import jakarta.annotation.PostConstruct;

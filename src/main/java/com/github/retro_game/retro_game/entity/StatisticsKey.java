@@ -2,8 +2,6 @@ package com.github.retro_game.retro_game.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Embeddable;
-import jakarta.persistence.Temporal;
-import jakarta.persistence.TemporalType;
 import java.io.Serializable;
 import java.util.Date;
 import java.util.Objects;
@@ -14,7 +12,6 @@ public class StatisticsKey implements Serializable {
   private long userId;
 
   @Column(name = "at", insertable = false, nullable = false, updatable = false)
-  @Temporal(TemporalType.TIMESTAMP)
   private Date at;
 
   public long getUserId() {

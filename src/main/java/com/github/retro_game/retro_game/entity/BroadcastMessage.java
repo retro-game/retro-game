@@ -15,7 +15,6 @@ public class BroadcastMessage {
   private Long senderId;
 
   @Column(name = "at", nullable = false, updatable = false)
-  @Temporal(TemporalType.TIMESTAMP)
   private Date at;
 
   @Column(name = "message", nullable = false, updatable = false)

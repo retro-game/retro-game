@@ -17,12 +17,10 @@ public class DebrisField {
   private DebrisFieldKey key;
 
   @Column(name = "created_at", nullable = false, updatable = false)
-  @Temporal(TemporalType.TIMESTAMP)
   @Getter
   private Date createdAt;
 
   @Column(name = "updated_at", nullable = false)
-  @Temporal(TemporalType.TIMESTAMP)
   @Getter
   @Setter
   private Date updatedAt;

@@ -19,7 +19,6 @@ public class OtherReport {
   private boolean deleted;
 
   @Column(name = "at", nullable = false, updatable = false)
-  @Temporal(TemporalType.TIMESTAMP)
   private Date at;
 
   @Column(name = "kind", nullable = false, updatable = false)

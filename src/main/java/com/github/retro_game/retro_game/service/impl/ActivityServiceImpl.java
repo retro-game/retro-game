@@ -4,11 +4,11 @@ import com.github.retro_game.retro_game.dto.ActiveStateDto;
 import com.github.retro_game.retro_game.entity.User;
 import com.github.retro_game.retro_game.repository.UserRepository;
 import com.github.retro_game.retro_game.service.ActivityService;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.ValueOperations;
-import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Service;
 
 import jakarta.annotation.Resource;

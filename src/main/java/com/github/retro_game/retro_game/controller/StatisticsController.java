@@ -8,13 +8,13 @@ import com.github.retro_game.retro_game.dto.StatisticsPeriodDto;
 import com.github.retro_game.retro_game.service.StatisticsService;
 import com.github.retro_game.retro_game.service.UserService;
 import io.vavr.Tuple2;
+import org.jspecify.annotations.NonNull;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
-import reactor.util.annotation.NonNull;
 
 import jakarta.validation.constraints.NotNull;
 import java.util.Date;

@@ -4,7 +4,7 @@ import com.github.retro_game.retro_game.dto.GoogleRecaptchaResponseDto;
 import com.github.retro_game.retro_game.service.CaptchaService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
-import org.springframework.web.client.RestTemplate;
+import org.springframework.web.client.RestClient;
 
 import java.net.URI;
 
@@ -21,8 +21,8 @@ public class CaptchaServiceImpl implements CaptchaService {
     var verifyUri = URI.create(String.format(
         "https://www.google.com/recaptcha/api/siteverify?secret=%s&response=%s&remoteip=%s",
         googleRecaptchaKeySecret, response, remoteAddr));
-    var restTemplate = new RestTemplate();
-    var recaptchaResponse = restTemplate.getForObject(verifyUri, GoogleRecaptchaResponseDto.class);
+    var restClient = RestClient.create();
+    var recaptchaResponse = restClient.get().uri(verifyUri).retrieve().body(GoogleRecaptchaResponseDto.class);
     return recaptchaResponse != null && recaptchaResponse.success();
   }
 }

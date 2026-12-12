@@ -17,7 +17,6 @@ public class Record {
   private long value;
 
   @Column(name = "at", nullable = false)
-  @Temporal(TemporalType.TIMESTAMP)
   private Date at;
 
   @Column(name = "holders", nullable = false)
