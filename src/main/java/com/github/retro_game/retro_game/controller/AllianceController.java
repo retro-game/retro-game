@@ -8,7 +8,6 @@ import org.hibernate.validator.constraints.URL;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
-import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -19,7 +18,6 @@ import jakarta.validation.constraints.Size;
 import java.util.List;
 
 @Controller
-@Validated
 public class AllianceController {
   private final AllianceService allianceService;
   private final UserService userService;

@@ -7,14 +7,12 @@ import com.github.retro_game.retro_game.service.UserService;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
-import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 
 import jakarta.validation.constraints.NotNull;
 
 @Controller
-@Validated
 public class RankingController {
   private final StatisticsService statisticsService;
   private final UserService userService;

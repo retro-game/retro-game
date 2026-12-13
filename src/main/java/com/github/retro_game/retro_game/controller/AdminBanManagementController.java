@@ -2,7 +2,6 @@ package com.github.retro_game.retro_game.controller;
 
 import com.github.retro_game.retro_game.service.UserService;
 import org.springframework.stereotype.Controller;
-import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -11,7 +10,6 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 
 @Controller
-@Validated
 public class AdminBanManagementController {
   private final UserService userService;
 

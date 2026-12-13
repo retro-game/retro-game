@@ -6,7 +6,6 @@ import com.github.retro_game.retro_game.service.GalaxyService;
 import org.hibernate.validator.constraints.Range;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
-import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -14,7 +13,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import jakarta.validation.Valid;
 
 @Controller
-@Validated
 public class CreateHomeworldController {
   private final BodyCreationService bodyCreationService;
   private final GalaxyService galaxyService;
