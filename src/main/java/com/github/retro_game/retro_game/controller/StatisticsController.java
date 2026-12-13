@@ -8,7 +8,6 @@ import com.github.retro_game.retro_game.dto.StatisticsPeriodDto;
 import com.github.retro_game.retro_game.service.StatisticsService;
 import com.github.retro_game.retro_game.service.UserService;
 import io.vavr.Tuple2;
-import org.jspecify.annotations.NonNull;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -49,7 +48,7 @@ public class StatisticsController {
   public String distinctChanges(@RequestParam(name = "body") long bodyId,
                                 @RequestParam(name = "user") long userId,
                                 @RequestParam @NotNull StatisticsKindDto kind,
-                                @RequestParam @NonNull StatisticsPeriodDto period,
+                                @RequestParam @NotNull StatisticsPeriodDto period,
                                 Model model) {
     var ctx = userService.getCurrentUserContext(bodyId);
 
@@ -83,7 +82,7 @@ public class StatisticsController {
   @Activity(bodies = "#bodyId")
   public String distributionChanges(@RequestParam(name = "body") long bodyId,
                                     @RequestParam(name = "user") long userId,
-                                    @RequestParam @NonNull StatisticsPeriodDto period,
+                                    @RequestParam @NotNull StatisticsPeriodDto period,
                                     Model model) {
     var ctx = userService.getCurrentUserContext(bodyId);
 

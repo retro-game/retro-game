@@ -29,10 +29,11 @@ public class SettingsFormValidator implements Validator {
   @Override
   public void validate(Object o, Errors errors) {
     if (o instanceof SettingsForm form) {
-      if (!languages.contains(form.getLanguage())) {
+      // @NotNull reports a missing value, and contains(null) throws on these lists.
+      if (form.getLanguage() != null && !languages.contains(form.getLanguage())) {
         errors.rejectValue("language", "invalidLanguage");
       }
-      if (!skins.contains(form.getSkin())) {
+      if (form.getSkin() != null && !skins.contains(form.getSkin())) {
         errors.rejectValue("skin", "invalidSkin");
       }
     }

@@ -1,25 +1,26 @@
 package com.github.retro_game.retro_game.controller.form;
 
 import com.github.retro_game.retro_game.dto.BodiesSortOrderDto;
-import org.jspecify.annotations.NonNull;
 import org.springframework.data.domain.Sort;
 
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotNull;
 
 public class SettingsForm {
   private long body;
 
-  @NonNull
+  @NotNull
   private BodiesSortOrderDto bodiesSortOrder;
 
-  private Sort.@NonNull Direction bodiesSortDirection;
+  @NotNull
+  private Sort.Direction bodiesSortDirection;
 
   private boolean stickyMoonsEnabled;
 
-  @NonNull
+  @NotNull
   private String language;
 
-  @NonNull
+  @NotNull
   private String skin;
 
   @Min(1)
