@@ -47,7 +47,7 @@
               <label for="password" th:text="#{password}">Password</label>
             </td>
             <td>
-              <input id="password" type="password" minlength="8" maxlength="256" required th:field="*{password}">
+              <input id="password" type="password" minlength="8" maxlength="72" required th:field="*{password}">
             </td>
             <td th:if="${hasErrors}">
               <span th:errors="*{password}"></span>
