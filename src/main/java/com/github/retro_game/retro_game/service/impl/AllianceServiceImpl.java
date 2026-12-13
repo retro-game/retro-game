@@ -17,7 +17,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronizationAdapter;
+import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.Instant;
@@ -71,7 +71,7 @@ class AllianceServiceImpl implements AllianceServiceInternal {
     // Update cache.
     long allianceId = alliance.getId();
     long userId = user.getId();
-    TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronizationAdapter() {
+    TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
       @Override
       public void afterCommit() {
         userAllianceCache.updateUserAlliance(userId, allianceId);
@@ -121,7 +121,7 @@ class AllianceServiceImpl implements AllianceServiceInternal {
     logger.info("Creating alliance: userId={} allianceId={} tag='{}'", userId, allianceId, tag);
 
     // Update cache.
-    TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronizationAdapter() {
+    TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
       @Override
       public void afterCommit() {
         allianceTagCache.updateTag(allianceId, tag);
@@ -315,7 +315,7 @@ class AllianceServiceImpl implements AllianceServiceInternal {
     allianceMemberRepository.delete(member);
 
     // Update cache.
-    TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronizationAdapter() {
+    TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
       @Override
       public void afterCommit() {
         userAllianceCache.removeUserAlliance(userId);
@@ -515,7 +515,7 @@ class AllianceServiceImpl implements AllianceServiceInternal {
     allianceMemberRepository.delete(memberToKick);
 
     // Update cache.
-    TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronizationAdapter() {
+    TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
       @Override
       public void afterCommit() {
         userAllianceCache.removeUserAlliance(userIdToKick);
@@ -594,7 +594,7 @@ class AllianceServiceImpl implements AllianceServiceInternal {
     allianceRepository.delete(alliance);
 
     // Update cache.
-    TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronizationAdapter() {
+    TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
       @Override
       public void afterCommit() {
         for (Long id : memberIds) {
