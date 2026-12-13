@@ -32,7 +32,7 @@ class FlightEventsServiceImpl implements FlightEventsService {
   @Override
   public List<FlightEventDto> getOverviewFlightEvents(long bodyId) {
     var userId = CustomUser.getCurrentUserId();
-    var user = userRepository.getOne(userId);
+    var user = userRepository.getReferenceById(userId);
 
     var partiesIds = user.getParties().stream().map(Party::getId).collect(Collectors.toSet());
     var flights = flightViewRepository.findAllByStartUserIdOrTargetUserIdOrPartyIdIn(userId, userId, partiesIds);

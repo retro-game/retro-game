@@ -45,7 +45,7 @@ public class MessagesSummaryServiceImpl implements MessagesSummaryService {
     if (summary != null)
       return summary;
 
-    User user = userRepository.getOne(userId);
+    User user = userRepository.getReferenceById(userId);
 
     int numPrivateReceivedMessages =
         (int) privateMessageRepository.countByRecipientIdAndDeletedByRecipientIsFalseAndAtAfter(userId,

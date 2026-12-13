@@ -67,7 +67,7 @@ class PartyServiceImpl implements PartyService {
   @Transactional(readOnly = true)
   public List<PartyTargetDto> getPartiesTargets(long bodyId) {
     long userId = CustomUser.getCurrentUserId();
-    User user = userRepository.getOne(userId);
+    User user = userRepository.getReferenceById(userId);
     return user.getParties().stream()
         .map(party -> new PartyTargetDto(party.getId(), party.getTargetBody().getName(),
             Converter.convert(party.getTargetCoordinates())))

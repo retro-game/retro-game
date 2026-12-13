@@ -166,7 +166,7 @@ class FlightServiceImpl implements FlightServiceInternal {
   @Transactional(readOnly = true)
   public int getOccupiedFlightSlots(long bodyId) {
     long userId = CustomUser.getCurrentUserId();
-    User user = userRepository.getOne(userId);
+    User user = userRepository.getReferenceById(userId);
     return getOccupiedFlightSlots(user);
   }
 
@@ -178,7 +178,7 @@ class FlightServiceImpl implements FlightServiceInternal {
   @Transactional(readOnly = true)
   public int getMaxFlightSlots(long bodyId) {
     long userId = CustomUser.getCurrentUserId();
-    User user = userRepository.getOne(userId);
+    User user = userRepository.getReferenceById(userId);
     return getMaxFlightSlots(user);
   }
 
@@ -852,7 +852,7 @@ class FlightServiceImpl implements FlightServiceInternal {
   @Override
   @Transactional(isolation = Isolation.SERIALIZABLE)
   public void handle(Event event) {
-    Flight flight = flightRepository.getOne(event.getParam());
+    Flight flight = flightRepository.getReferenceById(event.getParam());
     eventRepository.delete(event);
     if (event.getAt().toInstant().getEpochSecond() == flight.getReturnAt().toInstant().getEpochSecond()) {
       handleReturn(flight);

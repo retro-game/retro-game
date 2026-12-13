@@ -184,7 +184,7 @@ class BodyServiceImpl implements BodyServiceInternal {
 
     BodyContextDto ctx = null;
     try {
-      var body = bodyRepository.getById(bodyId);
+      var body = bodyRepository.getReferenceById(bodyId);
 
       var now = Date.from(Instant.ofEpochSecond(Instant.now().getEpochSecond()));
       updateResourcesAndShipyard(body, now);
@@ -284,7 +284,7 @@ class BodyServiceImpl implements BodyServiceInternal {
   @Override
   public List<BodyInfoDto> getBodiesBasicInfo(long bodyId) {
     var userId = CustomUser.getCurrentUserId();
-    User user = userRepository.getOne(userId);
+    User user = userRepository.getReferenceById(userId);
 
     var userInfo = userInfoCache.get(userId);
     var bodiesIds = userInfo.getBodiesIds();
@@ -317,7 +317,7 @@ class BodyServiceImpl implements BodyServiceInternal {
   @Override
   public OverviewBodiesDto getOverviewBodies(long bodyId) {
     long userId = CustomUser.getCurrentUserId();
-    User user = userRepository.getOne(userId);
+    User user = userRepository.getReferenceById(userId);
 
     Map<Long, Body> bodies = user.getBodies();
 
@@ -399,7 +399,7 @@ class BodyServiceImpl implements BodyServiceInternal {
   public EmpireDto getEmpire(long bodyId, @Nullable Integer galaxy, @Nullable Integer system,
                              @Nullable Integer position, @Nullable CoordinatesKindDto kind) {
     long userId = CustomUser.getCurrentUserId();
-    User user = userRepository.getOne(userId);
+    User user = userRepository.getReferenceById(userId);
 
     CoordinatesKind k = kind != null ? Converter.convert(kind) : null;
 
@@ -604,7 +604,7 @@ class BodyServiceImpl implements BodyServiceInternal {
 
   @Override
   public Body getUpdated(long bodyId) {
-    var body = bodyRepository.getById(bodyId);
+    var body = bodyRepository.getReferenceById(bodyId);
     var now = Date.from(Instant.ofEpochSecond(Instant.now().getEpochSecond()));
     updateResourcesAndShipyard(body, now);
     return body;
@@ -771,7 +771,7 @@ class BodyServiceImpl implements BodyServiceInternal {
 
   @Override
   public ProductionItemsDto getProductionItems(long bodyId) {
-    Body body = bodyRepository.getById(bodyId);
+    Body body = bodyRepository.getReferenceById(bodyId);
     return getProductionItems(body);
   }
 
@@ -788,7 +788,7 @@ class BodyServiceImpl implements BodyServiceInternal {
 
   @Override
   public ProductionFactorsDto getProductionFactors(long bodyId) {
-    Body body = bodyRepository.getById(bodyId);
+    Body body = bodyRepository.getReferenceById(bodyId);
     return Converter.convert(body.getProductionFactors());
   }
 
@@ -824,7 +824,7 @@ class BodyServiceImpl implements BodyServiceInternal {
       throw new WrongPasswordException();
     }
 
-    Body body = bodyRepository.getOne(bodyId);
+    Body body = bodyRepository.getReferenceById(bodyId);
     if (body.getCoordinates().getKind() != CoordinatesKind.PLANET) {
       throw new WrongBodyKindException();
     }

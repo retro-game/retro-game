@@ -82,7 +82,7 @@ class ActivityServiceImpl implements ActivityService {
 
     // We need to set activity on the homeworld, as there is no previous user activity or the user clicked after 3 AM
     // for the first time.
-    User user = userRepository.getOne(userId);
+    User user = userRepository.getReferenceById(userId);
     Optional<Long> homeworldId = user.getBodies().keySet().stream().min(Long::compareTo);
     if (!homeworldId.isPresent()) {
       logger.error("Updating user activity failed, a homeworld is not present: userId={}", userId);

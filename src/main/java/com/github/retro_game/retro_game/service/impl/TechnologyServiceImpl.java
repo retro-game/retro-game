@@ -224,7 +224,7 @@ public class TechnologyServiceImpl implements TechnologyServiceInternal {
     TechnologyKind k = Converter.convert(kind);
 
     long userId = CustomUser.getCurrentUserId();
-    User user = userRepository.getOne(userId);
+    User user = userRepository.getReferenceById(userId);
 
     var queue = user.getTechnologyQueue();
     if (queue.size() >= technologyQueueCapacity) {
@@ -295,7 +295,7 @@ public class TechnologyServiceImpl implements TechnologyServiceInternal {
   @Transactional(isolation = Isolation.REPEATABLE_READ)
   public void moveDown(long bodyId, int sequenceNumber) {
     long userId = CustomUser.getCurrentUserId();
-    User user = userRepository.getOne(userId);
+    User user = userRepository.getReferenceById(userId);
 
     var queue = user.getTechnologyQueue();
     if (!queue.containsKey(sequenceNumber)) {
@@ -404,7 +404,7 @@ public class TechnologyServiceImpl implements TechnologyServiceInternal {
   @Transactional(isolation = Isolation.REPEATABLE_READ)
   public void moveUp(long bodyId, int sequenceNumber) {
     long userId = CustomUser.getCurrentUserId();
-    User user = userRepository.getOne(userId);
+    User user = userRepository.getReferenceById(userId);
 
     var queue = user.getTechnologyQueue();
     if (!queue.containsKey(sequenceNumber)) {
@@ -428,7 +428,7 @@ public class TechnologyServiceImpl implements TechnologyServiceInternal {
   @Transactional(isolation = Isolation.REPEATABLE_READ)
   public void cancel(long bodyId, int sequenceNumber) {
     long userId = CustomUser.getCurrentUserId();
-    User user = userRepository.getOne(userId);
+    User user = userRepository.getReferenceById(userId);
 
     var queue = user.getTechnologyQueue();
     if (!queue.containsKey(sequenceNumber)) {
@@ -538,7 +538,7 @@ public class TechnologyServiceImpl implements TechnologyServiceInternal {
   @Transactional(isolation = Isolation.REPEATABLE_READ)
   public void handle(Event event) {
     long userId = event.getParam();
-    var user = userRepository.getOne(userId);
+    var user = userRepository.getReferenceById(userId);
 
     Date at = event.getAt();
 

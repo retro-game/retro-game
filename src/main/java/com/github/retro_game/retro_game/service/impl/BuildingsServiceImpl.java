@@ -538,7 +538,7 @@ public class BuildingsServiceImpl implements BuildingsServiceInternal {
   @Override
   @Transactional(isolation = Isolation.REPEATABLE_READ)
   public void moveUp(long bodyId, int sequenceNumber) {
-    var body = bodyRepository.getOne(bodyId);
+    var body = bodyRepository.getReferenceById(bodyId);
     var queue = body.getBuildingQueue();
 
     if (!queue.containsKey(sequenceNumber)) {
@@ -673,7 +673,7 @@ public class BuildingsServiceImpl implements BuildingsServiceInternal {
     assert event.getKind() == EventKind.BUILDING_QUEUE;
 
     var bodyId = event.getParam();
-    var body = bodyRepository.getById(bodyId);
+    var body = bodyRepository.getReferenceById(bodyId);
 
     eventRepository.delete(event);
 

@@ -28,7 +28,7 @@ public class UserInfoCache {
     cache = CacheBuilder.newBuilder().maximumSize(MAX_SIZE).build(new CacheLoader<>() {
       @Override
       public UserInfoDto load(Long userId) {
-        var user = userRepository.getOne(userId);
+        var user = userRepository.getReferenceById(userId);
         var bodiesIds = bodyRepository.findIdsByUserIdOrderById(userId);
         return new UserInfoDto(userId, user.getName(), bodiesIds);
       }

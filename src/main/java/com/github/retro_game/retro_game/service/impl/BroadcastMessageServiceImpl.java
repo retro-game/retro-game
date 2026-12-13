@@ -69,7 +69,7 @@ public class BroadcastMessageServiceImpl implements BroadcastMessageService {
   @Transactional
   public List<BroadcastMessageDto> getMessages(long bodyId, Pageable pageable) {
     long userId = CustomUser.getCurrentUserId();
-    User user = userRepository.getOne(userId);
+    User user = userRepository.getReferenceById(userId);
 
     // Mark that the user has seen all broadcast messages until now.
     user.setBroadcastMessagesSeenAt(Date.from(Instant.now()));

@@ -27,7 +27,7 @@ public class BodyInfoCache {
         .build(new CacheLoader<>() {
                  @Override
                  public BodyInfoDto load(Long bodyId) {
-                   var body = bodyRepository.getOne(bodyId);
+                   var body = bodyRepository.getReferenceById(bodyId);
                    // TODO: This will load the user, which is unnecessary. We could probably keep only the id of the
                    // owner in the body entity.
                    var userId = body.getUser().getId();

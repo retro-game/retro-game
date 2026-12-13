@@ -77,7 +77,7 @@ class AllianceMessageServiceImpl implements AllianceMessagesService {
   @Transactional
   public List<AllianceMessageDto> getCurrentUserAllianceMessages(long bodyId, Pageable pageable) {
     long userId = CustomUser.getCurrentUserId();
-    User user = userRepository.getOne(userId);
+    User user = userRepository.getReferenceById(userId);
 
     // Mark that the user has seen all alliance messages until now.
     user.setAllianceMessagesSeenAt(Date.from(Instant.now()));

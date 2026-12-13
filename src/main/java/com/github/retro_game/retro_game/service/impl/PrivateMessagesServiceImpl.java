@@ -70,7 +70,7 @@ class PrivateMessagesServiceImpl implements PrivateMessageService {
     List<PrivateMessage> messages;
     if (kind == PrivateMessageKindDto.RECEIVED) {
       // Mark that the user has seen all private received messages until now.
-      User user = userRepository.getOne(userId);
+      User user = userRepository.getReferenceById(userId);
       user.setPrivateReceivedMessagesSeenAt(Date.from(Instant.now()));
 
       // Evict cache to regenerate summary (now the number of private received messages should be 0).

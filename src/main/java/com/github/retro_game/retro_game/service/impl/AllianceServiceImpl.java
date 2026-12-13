@@ -83,7 +83,7 @@ class AllianceServiceImpl implements AllianceServiceInternal {
   @Transactional(isolation = Isolation.REPEATABLE_READ)
   public void create(long bodyId, String tag, String name) {
     long userId = CustomUser.getCurrentUserId();
-    User user = userRepository.getOne(userId);
+    User user = userRepository.getReferenceById(userId);
 
     if (allianceMemberRepository.existsByKey_User(user)) {
       logger.warn("Creating alliance failed, user already has an alliance: userId={}", userId);
@@ -180,7 +180,7 @@ class AllianceServiceImpl implements AllianceServiceInternal {
     }
     Alliance alliance = optionalAlliance.get();
 
-    User user = userRepository.getOne(userId);
+    User user = userRepository.getReferenceById(userId);
     AllianceMember member = getAllianceMember(alliance, user);
     return new UserAndAllianceAndMemberTuple(user, alliance, member);
   }
@@ -229,7 +229,7 @@ class AllianceServiceImpl implements AllianceServiceInternal {
   @Nullable
   public AllianceDto getCurrentUserAlliance(long bodyId) {
     long userId = CustomUser.getCurrentUserId();
-    User user = userRepository.getOne(userId);
+    User user = userRepository.getReferenceById(userId);
 
     Optional<AllianceMember> optionalMember = allianceMemberRepository.findByKey_User(user);
     if (!optionalMember.isPresent()) {
@@ -260,7 +260,7 @@ class AllianceServiceImpl implements AllianceServiceInternal {
       return alliance.getApplicationText();
     assert kind == AllianceTextKindDto.INTERNAL;
 
-    User user = userRepository.getOne(userId);
+    User user = userRepository.getReferenceById(userId);
     AllianceMember member = getAllianceMember(alliance, user);
     if (!canSeeInternalText(user, member)) {
       logger.warn("Getting alliance internal text failed, unauthorized access: userId={} allianceId={}", userId,
@@ -341,7 +341,7 @@ class AllianceServiceImpl implements AllianceServiceInternal {
       throw new AllianceRecruitmentIsClosedException();
     }
 
-    User user = userRepository.getOne(userId);
+    User user = userRepository.getReferenceById(userId);
 
     if (allianceMemberRepository.existsByKey_User(user)) {
       logger.warn("Applying to an alliance failed, user already has an alliance: userId={} allianceId={}", userId,
@@ -372,7 +372,7 @@ class AllianceServiceImpl implements AllianceServiceInternal {
   @Nullable
   public AllianceApplicationDto getCurrentUserApplication(long bodyId) {
     long userId = CustomUser.getCurrentUserId();
-    User user = userRepository.getOne(userId);
+    User user = userRepository.getReferenceById(userId);
 
     Optional<AllianceApplication> optionalApplication = allianceApplicationRepository.findByUser(user);
     if (!optionalApplication.isPresent()) {
@@ -389,7 +389,7 @@ class AllianceServiceImpl implements AllianceServiceInternal {
   @Transactional(isolation = Isolation.REPEATABLE_READ)
   public void cancelCurrentUserApplication(long bodyId) {
     long userId = CustomUser.getCurrentUserId();
-    User user = userRepository.getOne(userId);
+    User user = userRepository.getReferenceById(userId);
 
     Optional<AllianceApplication> optionalApplication = allianceApplicationRepository.findByUser(user);
     if (!optionalApplication.isPresent()) {
@@ -438,7 +438,7 @@ class AllianceServiceImpl implements AllianceServiceInternal {
     Alliance alliance = application.getAlliance();
     User recruit = application.getUser();
 
-    User recruiter = userRepository.getOne(userId);
+    User recruiter = userRepository.getReferenceById(userId);
     AllianceMember recruiterMember = getAllianceMember(alliance, recruiter);
 
     int privileges = getPrivileges(recruiter, alliance, recruiterMember);

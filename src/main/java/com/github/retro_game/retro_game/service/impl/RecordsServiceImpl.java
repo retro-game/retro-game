@@ -78,7 +78,7 @@ public class RecordsServiceImpl implements RecordsService {
     if (!buildings && !technologies && !units && !other) return;
 
     var userId = CustomUser.getCurrentUserId();
-    var user = userRepository.getById(userId);
+    var user = userRepository.getReferenceById(userId);
     var bodies = user.getBodies();
 
     // Update resources and shipyard on all bodies.

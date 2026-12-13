@@ -52,7 +52,7 @@ public class BodyCreationServiceImpl implements BodyCreationService {
   @Transactional(isolation = Isolation.SERIALIZABLE)
   public Body createHomeworld(int galaxy, int system, int position) {
     var userId = CustomUser.getCurrentUserId();
-    var user = userRepository.getById(userId);
+    var user = userRepository.getReferenceById(userId);
 
     if (!user.getBodies().isEmpty()) {
       logger.warn("Creating homeworld failed, homeworld exists: userId={}", userId);

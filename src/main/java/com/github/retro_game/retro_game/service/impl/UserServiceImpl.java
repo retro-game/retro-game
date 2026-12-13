@@ -74,7 +74,7 @@ class UserServiceImpl implements UserServiceInternal {
   @Override
   public UserContextDto getCurrentUserContext(long bodyId) {
     var userId = CustomUser.getCurrentUserId();
-    var user = userRepository.getById(userId);
+    var user = userRepository.getReferenceById(userId);
     var settings = getUserSettings(user);
     var bodies = bodyServiceInternal.getBodiesBasicInfo(bodyId);
     var body = bodyServiceInternal.getBodyContext(bodyId);
@@ -215,7 +215,7 @@ class UserServiceImpl implements UserServiceInternal {
   @Override
   public boolean isOnVacation() {
     long userId = CustomUser.getCurrentUserId();
-    User user = userRepository.getOne(userId);
+    User user = userRepository.getReferenceById(userId);
     return isOnVacation(user);
   }
 
@@ -227,14 +227,14 @@ class UserServiceImpl implements UserServiceInternal {
   @Override
   public Date getVacationUntil() {
     long userId = CustomUser.getCurrentUserId();
-    User user = userRepository.getOne(userId);
+    User user = userRepository.getReferenceById(userId);
     return user.getVacationUntil();
   }
 
   @Override
   public boolean canEnableVacationMode() {
     long userId = CustomUser.getCurrentUserId();
-    User user = userRepository.getOne(userId);
+    User user = userRepository.getReferenceById(userId);
     return canEnableVacationMode(user);
   }
 
@@ -261,7 +261,7 @@ class UserServiceImpl implements UserServiceInternal {
   @Transactional(isolation = Isolation.SERIALIZABLE)
   public void enableVacationMode() {
     long userId = CustomUser.getCurrentUserId();
-    User user = userRepository.getOne(userId);
+    User user = userRepository.getReferenceById(userId);
 
     if (!canEnableVacationMode(user)) {
       // A hacking attempt, the button should be disabled.
@@ -284,7 +284,7 @@ class UserServiceImpl implements UserServiceInternal {
   @Override
   public boolean canDisableVacationMode() {
     long userId = CustomUser.getCurrentUserId();
-    User user = userRepository.getOne(userId);
+    User user = userRepository.getReferenceById(userId);
     return canDisableVacationMode(user);
   }
 
@@ -297,7 +297,7 @@ class UserServiceImpl implements UserServiceInternal {
   @Transactional(isolation = Isolation.SERIALIZABLE)
   public void disableVacationMode() {
     long userId = CustomUser.getCurrentUserId();
-    User user = userRepository.getOne(userId);
+    User user = userRepository.getReferenceById(userId);
 
     if (!canDisableVacationMode(user)) {
       // A hacking attempt, the button should be disabled.
@@ -332,7 +332,7 @@ class UserServiceImpl implements UserServiceInternal {
   @Override
   public boolean isBanned() {
     long userId = CustomUser.getCurrentUserId();
-    User user = userRepository.getOne(userId);
+    User user = userRepository.getReferenceById(userId);
     return isBanned(user);
   }
 
@@ -349,7 +349,7 @@ class UserServiceImpl implements UserServiceInternal {
   @Transactional(isolation = Isolation.SERIALIZABLE)
   public void ban(String name, long durationDays, String reason) {
     long adminId = CustomUser.getCurrentUserId();
-    User admin = userRepository.getOne(adminId);
+    User admin = userRepository.getReferenceById(adminId);
 
     Optional<User> userOptional = userRepository.findByNameIgnoreCase(name);
     if (!userOptional.isPresent()) {

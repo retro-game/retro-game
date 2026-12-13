@@ -82,7 +82,7 @@ class ReportServiceImpl implements ReportServiceInternal {
       key = "T(com.github.retro_game.retro_game.security.CustomUser).currentUserId")
   public ReportsSummaryDto getSummary(long bodyId) {
     long userId = CustomUser.getCurrentUserId();
-    User user = userRepository.getOne(userId);
+    User user = userRepository.getReferenceById(userId);
     int numCombatReports = simplifiedCombatReportRepository.countByUserAndDeletedIsFalseAndAtAfter(user,
         user.getCombatReportsSeenAt());
     int numEspionageReports = espionageReportRepository.countByUserAndDeletedIsFalseAndAtAfter(user,
@@ -139,7 +139,7 @@ class ReportServiceImpl implements ReportServiceInternal {
                                                                     SimplifiedCombatReportSortOrderDto sortOrder,
                                                                     Sort.Direction direction, Pageable pageable) {
     long userId = CustomUser.getCurrentUserId();
-    User user = userRepository.getOne(userId);
+    User user = userRepository.getReferenceById(userId);
     user.setCombatReportsSeenAt(Date.from(Instant.now()));
 
     var reports = simplifiedCombatReportRepository.findReports(user, Converter.convert(sortOrder), direction, pageable);
@@ -361,7 +361,7 @@ class ReportServiceImpl implements ReportServiceInternal {
                                                                           EspionageReportSortOrderDto sortOrder,
                                                                           Sort.Direction direction, Pageable pageable) {
     long userId = CustomUser.getCurrentUserId();
-    User user = userRepository.getOne(userId);
+    User user = userRepository.getReferenceById(userId);
     user.setEspionageReportsSeenAt(Date.from(Instant.now()));
 
     List<EspionageReport> reports = espionageReportRepository.findReports(user, Converter.convert(sortOrder), direction,
@@ -477,7 +477,7 @@ class ReportServiceImpl implements ReportServiceInternal {
   public List<HarvestReportDto> getHarvestReports(long bodyId, HarvestReportSortOrderDto sortOrder,
                                                   Sort.Direction direction, Pageable pageable) {
     long userId = CustomUser.getCurrentUserId();
-    User user = userRepository.getOne(userId);
+    User user = userRepository.getReferenceById(userId);
     user.setHarvestReportsSeenAt(Date.from(Instant.now()));
     return harvestReportRepository.findReports(user, Converter.convert(sortOrder), direction, pageable).stream()
         .map(Converter::convert)
@@ -545,7 +545,7 @@ class ReportServiceImpl implements ReportServiceInternal {
   public List<TransportReportDto> getTransportReports(long bodyId, TransportReportSortOrderDto sortOrder,
                                                       Sort.Direction direction, Pageable pageable) {
     long userId = CustomUser.getCurrentUserId();
-    User user = userRepository.getOne(userId);
+    User user = userRepository.getReferenceById(userId);
     user.setTransportReportsSeenAt(Date.from(Instant.now()));
     return transportReportRepository.findReports(user, Converter.convert(sortOrder), direction, pageable).stream()
         .map(Converter::convert)
@@ -658,7 +658,7 @@ class ReportServiceImpl implements ReportServiceInternal {
       key = "T(com.github.retro_game.retro_game.security.CustomUser).currentUserId")
   public List<OtherReportDto> getOtherReports(long bodyId, Pageable pageable) {
     long userId = CustomUser.getCurrentUserId();
-    User user = userRepository.getOne(userId);
+    User user = userRepository.getReferenceById(userId);
     user.setOtherReportsSeenAt(Date.from(Instant.now()));
     PageRequest pageRequest = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), Sort.Direction.DESC,
         "at");

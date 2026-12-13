@@ -50,7 +50,7 @@ public class CustomAuthenticationSuccessHandler implements AuthenticationSuccess
     var customUser = (CustomUser) authentication.getPrincipal();
     logger.info("User auth: userId={} ip={}", customUser.getUserId(), request.getRemoteAddr());
 
-    var user = userRepository.getById(customUser.getUserId());
+    var user = userRepository.getReferenceById(customUser.getUserId());
     var bodies = user.getBodies();
 
     // Evict cache.

@@ -99,7 +99,7 @@ class DetailsServiceImpl implements DetailsService {
   @Override
   public TechnologyDetailsDto getTechnologyDetails(long bodyId, TechnologyKindDto kind) {
     long userId = CustomUser.getCurrentUserId();
-    User user = userRepository.getOne(userId);
+    User user = userRepository.getReferenceById(userId);
 
     TechnologyKind k = Converter.convert(kind);
 
@@ -114,7 +114,7 @@ class DetailsServiceImpl implements DetailsService {
   @Override
   public UnitDetailsDto getUnitDetails(long bodyId, UnitKindDto kind) {
     long userId = CustomUser.getCurrentUserId();
-    User user = userRepository.getOne(userId);
+    User user = userRepository.getReferenceById(userId);
 
     UnitKind k = Converter.convert(kind);
     UnitItem item = UnitItem.getAll().get(k);
