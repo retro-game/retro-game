@@ -208,7 +208,7 @@ class UserServiceImpl implements UserServiceInternal {
       return Optional.empty();
     }
     UserSettingsDto settings = getCurrentUserSettings();
-    Locale locale = new Locale(settings.getLanguage());
+    Locale locale = Locale.of(settings.getLanguage());
     return Optional.of(locale);
   }
 
