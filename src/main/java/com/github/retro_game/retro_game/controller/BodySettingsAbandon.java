@@ -1,8 +1,10 @@
 package com.github.retro_game.retro_game.controller;
 
 import com.github.retro_game.retro_game.controller.activity.Activity;
+import com.github.retro_game.retro_game.dto.BodySettingsErrorDto;
 import com.github.retro_game.retro_game.service.BodyService;
 import com.github.retro_game.retro_game.service.UserService;
+import org.springframework.dao.ConcurrencyFailureException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -27,9 +29,12 @@ public class BodySettingsAbandon {
   @GetMapping("/body-settings/abandon")
   @PreAuthorize("hasPermission(#bodyId, 'ACCESS')")
   @Activity(bodies = "#bodyId")
-  public String abandon(@RequestParam(name = "body") long bodyId, Model model) {
+  public String abandon(@RequestParam(name = "body") long bodyId,
+                        @RequestParam(required = false) BodySettingsErrorDto error,
+                        Model model) {
     model.addAttribute("bodyId", bodyId);
     model.addAttribute("ctx", userService.getCurrentUserContext(bodyId));
+    model.addAttribute("error", error);
     return "body-settings-abandon";
   }
 
@@ -38,7 +43,11 @@ public class BodySettingsAbandon {
   @Activity(bodies = "#bodyId")
   public String doAbandon(@RequestParam(name = "body") long bodyId,
                           @NotNull String password) {
-    long id = bodyService.abandonPlanet(bodyId, password);
-    return "redirect:/overview?body=" + id;
+    try {
+      long id = bodyService.abandonPlanet(bodyId, password);
+      return "redirect:/overview?body=" + id;
+    } catch (ConcurrencyFailureException e) {
+      return "redirect:/body-settings/abandon?body=" + bodyId + "&error=" + BodySettingsErrorDto.CONCURRENCY;
+    }
   }
 }
