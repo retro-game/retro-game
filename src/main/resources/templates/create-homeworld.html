@@ -40,11 +40,11 @@
                   width="30" height="30">
             </td>
             <td th:text="${slot.planetName}"></td>
-            <td th:if="${slot.moonName}">
+            <td th:if="${slot.moonName != null}">
               <img th:src="@{/static/skins/{skin}/bodies/MOON_{image}.webp(skin=${skin},image=${slot.moonImage})}"
                    width="25" height="25">
             </td>
-            <td th:unless="${slot.moonName}"></td>
+            <td th:unless="${slot.moonName != null}"></td>
             <td>
               <div th:if="${slot.debrisMetal >= 0 || slot.debrisCrystal >= 0}">
                 <span th:text="${#numbers.formatInteger(slot.debrisMetal, 1, 'DEFAULT')}"></span>

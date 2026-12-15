@@ -49,7 +49,7 @@
             <span th:unless="${slot.activity == 0}" th:text="'(' + ${slot.activity} + ')'">(42)</span>
           </th:block>
         </td>
-        <td th:if="${slot.moonName}"
+        <td th:if="${slot.moonName != null}"
             th:class="${position == i && kind == T(com.github.retro_game.retro_game.dto.CoordinatesKindDto).MOON ? 'highlight' : ''}">
           <img th:src="@{/static/skins/{skin}/bodies/MOON_{image}.webp(skin=${skin},image=${slot.moonImage})}"
                data-tooltip data-tooltip-html th:data-tooltip-title="
@@ -70,7 +70,7 @@
                   '</tr>' +
                 '</table>'" width="25" height="25">
         </td>
-        <td th:unless="${slot.moonName}"></td>
+        <td th:unless="${slot.moonName != null}"></td>
         <td th:class="${position == i && kind == T(com.github.retro_game.retro_game.dto.CoordinatesKindDto).DEBRIS_FIELD ? 'highlight' : ''}">
           <a th:if="${slot.debrisMetal + slot.debrisCrystal >= 300}"
              th:href="@{/flights/send(body=${bodyId},galaxy=${galaxy},system=${system},position=${i},kind='DEBRIS_FIELD',mission='HARVEST',units[RECYCLER]=${slot.neededRecyclers})}"
