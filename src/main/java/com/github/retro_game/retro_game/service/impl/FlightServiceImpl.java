@@ -852,8 +852,25 @@ class FlightServiceImpl implements FlightServiceInternal {
   @Override
   @Transactional(isolation = Isolation.SERIALIZABLE)
   public void handle(Event event) {
-    Flight flight = flightRepository.getReferenceById(event.getParam());
-    eventRepository.delete(event);
+    // The scheduler read the event before this transaction began. Since then a recall may have deleted it, and
+    // a change in its party may have moved it or handed it to another flight.
+    var storedEvent = eventRepository.findById(event.getId());
+    if (storedEvent.isEmpty() || storedEvent.get().getAt().getTime() != event.getAt().getTime() ||
+        !Objects.equals(storedEvent.get().getParam(), event.getParam())) {
+      logger.info("Handling flight event skipped, the event has changed: eventId={} flightId={}",
+          event.getId(), event.getParam());
+      return;
+    }
+    eventRepository.delete(storedEvent.get());
+
+    var flightOptional = flightRepository.findById(event.getParam());
+    if (flightOptional.isEmpty()) {
+      logger.error("Handling flight event failed, flight doesn't exist: eventId={} flightId={}",
+          event.getId(), event.getParam());
+      return;
+    }
+    Flight flight = flightOptional.get();
+
     if (event.getAt().toInstant().getEpochSecond() == flight.getReturnAt().toInstant().getEpochSecond()) {
       handleReturn(flight);
       return;

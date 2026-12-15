@@ -538,11 +538,17 @@ public class TechnologyServiceImpl implements TechnologyServiceInternal {
   @Transactional(isolation = Isolation.REPEATABLE_READ)
   public void handle(Event event) {
     long userId = event.getParam();
-    var user = userRepository.getReferenceById(userId);
 
     Date at = event.getAt();
 
     eventRepository.delete(event);
+
+    var userOptional = userRepository.findById(userId);
+    if (userOptional.isEmpty()) {
+      logger.error("Handling technology queue, user doesn't exist: userId={}", userId);
+      return;
+    }
+    var user = userOptional.get();
 
     var queue = user.getTechnologyQueue();
     var it = queue.entrySet().iterator();
@@ -571,6 +577,14 @@ public class TechnologyServiceImpl implements TechnologyServiceInternal {
       n = it.next();
       seq = n.getKey();
       entry = n.getValue();
+
+      // This shouldn't happen.
+      if (!user.getBodies().containsKey(entry.bodyId())) {
+        logger.error("Handling technology queue, removing entry, body doesn't exist: userId={} bodyId={} kind={}" +
+            " sequenceNumber={}", userId, entry.bodyId(), entry.kind(), seq);
+        it.remove();
+        continue;
+      }
 
       var level = user.getTechnologyLevel(entry.kind()) + 1;
 

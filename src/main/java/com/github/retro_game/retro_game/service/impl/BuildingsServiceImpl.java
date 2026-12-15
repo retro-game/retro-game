@@ -673,9 +673,15 @@ public class BuildingsServiceImpl implements BuildingsServiceInternal {
     assert event.getKind() == EventKind.BUILDING_QUEUE;
 
     var bodyId = event.getParam();
-    var body = bodyRepository.getReferenceById(bodyId);
 
     eventRepository.delete(event);
+
+    var bodyOptional = bodyRepository.findById(bodyId);
+    if (bodyOptional.isEmpty()) {
+      logger.error("Handling building queue, body doesn't exist: bodyId={}", bodyId);
+      return;
+    }
+    var body = bodyOptional.get();
 
     var queue = body.getBuildingQueue();
     var it = queue.entrySet().iterator();
