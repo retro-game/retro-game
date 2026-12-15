@@ -1,6 +1,7 @@
 package com.github.retro_game.retro_game.integration;
 
 import com.github.retro_game.retro_game.Application;
+import org.junit.jupiter.api.Tag;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -13,6 +14,7 @@ import org.testcontainers.utility.DockerImageName;
     "spring.datasource.driver-class-name=org.testcontainers.jdbc.ContainerDatabaseDriver"
 })
 @ActiveProfiles("test")
+@Tag("integration")
 public abstract class IntegrationTest {
   static GenericContainer<?> redis = new GenericContainer<>(DockerImageName.parse("redis:8.2-bookworm"))
       .withExposedPorts(6379);

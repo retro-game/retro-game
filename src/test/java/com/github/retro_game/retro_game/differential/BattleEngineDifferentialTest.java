@@ -8,20 +8,33 @@ import com.github.retro_game.retro_game.entity.Coordinates;
 import com.github.retro_game.retro_game.entity.CoordinatesKind;
 import com.github.retro_game.retro_game.entity.UnitKind;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.test.context.SpringBootTest;
 
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Random;
 
-@SpringBootTest
 public class BattleEngineDifferentialTest {
   private static final long RANDOM_SEED = 42L;
   private static final int NUM_BATTLES = 1000;
+  // Run with -DrequireNativeBattleEngine=true to fail, instead of skipping, when the native library is missing.
+  private static final String REQUIRE_NATIVE_PROPERTY = "requireNativeBattleEngine";
   private final JavaBattleEngineStrategy javaBattleEngine = new JavaBattleEngineStrategy();
-  private final NativeBattleEngineStrategy nativeBattleEngine = new NativeBattleEngineStrategy();
+
+  // The native engine is built separately from the Java code, so its library may not be there. Only a missing
+  // library skips the test: one that loads and then fails is a failure.
+  private static NativeBattleEngineStrategy loadNativeBattleEngine() {
+    try {
+      System.loadLibrary("BattleEngine");
+    } catch (UnsatisfiedLinkError e) {
+      if (Boolean.getBoolean(REQUIRE_NATIVE_PROPERTY))
+        throw e;
+      Assumptions.abort("The native battle engine is not on java.library.path: " + e.getMessage());
+    }
+    return new NativeBattleEngineStrategy();
+  }
 
   private static Combatant generateCombatant(Random random) {
     var weaponsTechnology = random.nextInt(30);
@@ -58,6 +71,8 @@ public class BattleEngineDifferentialTest {
 
   @Test
   public void test() {
+    var nativeBattleEngine = loadNativeBattleEngine();
+
     long javaTime = 0;
     long nativeTime = 0;
 

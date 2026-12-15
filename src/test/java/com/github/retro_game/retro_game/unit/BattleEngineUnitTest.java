@@ -1,22 +1,20 @@
 package com.github.retro_game.retro_game.unit;
 
 import com.github.retro_game.retro_game.battleengine.BattleEngine;
+import com.github.retro_game.retro_game.battleengine.BattleEngineImpl;
 import com.github.retro_game.retro_game.battleengine.Combatant;
+import com.github.retro_game.retro_game.battleengine.JavaBattleEngineStrategy;
 import com.github.retro_game.retro_game.entity.Coordinates;
 import com.github.retro_game.retro_game.entity.CoordinatesKind;
 import com.github.retro_game.retro_game.entity.UnitKind;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 
 import java.util.Collections;
 import java.util.EnumMap;
 
-@SpringBootTest
 public class BattleEngineUnitTest {
-  @Autowired
-  private BattleEngine battleEngine;
+  private final BattleEngine battleEngine = new BattleEngineImpl(new JavaBattleEngineStrategy());
 
   @Test
   public void testSeed0() {
