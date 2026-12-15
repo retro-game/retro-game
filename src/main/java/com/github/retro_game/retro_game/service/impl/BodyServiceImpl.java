@@ -220,6 +220,11 @@ class BodyServiceImpl implements BodyServiceInternal {
       platformTransactionManager.commit(txStatus);
     } catch (TransientDataAccessException e) {
       logger.warn("Updating body resources failed due to concurrent access: bodyId={}", bodyId);
+    } finally {
+      // A failed commit has completed the transaction. Anything thrown before it has not.
+      if (!txStatus.isCompleted()) {
+        platformTransactionManager.rollback(txStatus);
+      }
     }
 
     return ctx;
