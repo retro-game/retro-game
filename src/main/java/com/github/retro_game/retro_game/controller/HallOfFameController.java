@@ -1,10 +1,12 @@
 package com.github.retro_game.retro_game.controller;
 
 import com.github.retro_game.retro_game.cache.UserInfoCache;
+import com.github.retro_game.retro_game.controller.activity.Activity;
 import com.github.retro_game.retro_game.dto.CombatReportSortOrderDto;
 import com.github.retro_game.retro_game.service.HallOfFameService;
 import com.github.retro_game.retro_game.service.UserService;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -32,6 +34,8 @@ public class HallOfFameController {
   }
 
   @GetMapping("/hall-of-fame")
+  @PreAuthorize("hasPermission(#bodyId, 'ACCESS')")
+  @Activity(bodies = "#bodyId")
   public String hallOfFame(@RequestParam(name = "body") long bodyId,
                            @RequestParam(required = false) CombatReportSortOrderDto order, Model model) {
     var ctx = userService.getCurrentUserContext(bodyId);
