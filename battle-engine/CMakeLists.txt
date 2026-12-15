@@ -19,6 +19,9 @@ if(CMAKE_CXX_COMPILER_ID MATCHES Clang OR CMAKE_COMPILER_IS_GNUCXX)
                          -fno-exceptions -fno-rtti
                          -Wall -Wextra -Wpedantic -Wconversion -Werror)
 
+  # No fused multiply-add, the results must be the same as the Java engine's.
+  target_compile_options(BattleEngine PRIVATE -ffp-contract=off)
+
   if(BATTLE_ENGINE_ENABLE_FAST_MATH_OPT)
     target_compile_options(BattleEngine PRIVATE -ffast-math)
   endif()
