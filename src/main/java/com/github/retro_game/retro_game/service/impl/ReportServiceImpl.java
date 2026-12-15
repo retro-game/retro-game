@@ -27,9 +27,9 @@ import org.springframework.util.Assert;
 import jakarta.annotation.PostConstruct;
 import java.io.*;
 import java.security.MessageDigest;
+import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.*;
-import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -38,6 +38,7 @@ import java.util.stream.Stream;
 class ReportServiceImpl implements ReportServiceInternal {
   private static final int TOKEN_BITS = 128;
   private static final Logger logger = LoggerFactory.getLogger(ReportServiceImpl.class);
+  private static final SecureRandom secureRandom = new SecureRandom();
   private final EspionageReportRepository espionageReportRepository;
   private final HarvestReportRepository harvestReportRepository;
   private final OtherReportRepository otherReportRepository;
@@ -698,7 +699,7 @@ class ReportServiceImpl implements ReportServiceInternal {
 
   private byte[] generateRandomToken() {
     byte[] token = new byte[TOKEN_BITS / 8];
-    ThreadLocalRandom.current().nextBytes(token);
+    secureRandom.nextBytes(token);
     return token;
   }
 }
