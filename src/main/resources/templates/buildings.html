@@ -59,14 +59,15 @@
       </td>
     </tr>
   </table>
-  <table th:with="r=${ctx.curBody.resources}">
+  <table class="items" th:with="r=${ctx.curBody.resources}">
     <tr>
       <th colspan="3" th:text="#{buildings}">Buildings</th>
     </tr>
     <tr th:each="building : ${pair.buildings}" class="item">
       <td class="item-image">
         <a th:href="@{/details/building(body=${bodyId},kind=${building.kind})}">
-          <img th:src="@{/static/skins/{skin}/items/{kind}.webp(skin=${skin},kind=${building.kind})}">
+          <img loading="lazy" th:alt="#{${'items.' + building.kind + '.name'}}"
+               th:src="@{/static/skins/{skin}/items/{kind}.webp(skin=${skin},kind=${building.kind})}">
         </a>
       </td>
       <td class="item-info">

@@ -37,14 +37,15 @@
           th:text="${#dates.format(entry.finishAt, 'yyyy-MM-dd HH:mm:ss')}"></td>
     </tr>
   </table>
-  <table th:with="r=${ctx.curBody.resources}">
+  <table class="items" th:with="r=${ctx.curBody.resources}">
     <tr>
       <th colspan="3" th:text="#{shipyard}">Shipyard</th>
     </tr>
     <tr th:each="unit : ${pair.units}" class="item">
       <td class="item-image">
         <a th:href="@{/details/unit(body=${bodyId},kind=${unit.kind})}">
-          <img th:src="@{/static/skins/{skin}/items/{kind}.webp(skin=${skin},kind=${unit.kind})}">
+          <img loading="lazy" th:alt="#{${'items.' + unit.kind + '.name'}}"
+               th:src="@{/static/skins/{skin}/items/{kind}.webp(skin=${skin},kind=${unit.kind})}">
         </a>
       </td>
       <td class="item-info">

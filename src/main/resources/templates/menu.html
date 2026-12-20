@@ -5,6 +5,8 @@
   <title>Menu</title>
 </head>
 <body>
+<a th:fragment="menuLink(path, label)" th:href="@{${path}(body=${bodyId})}"
+   th:aria-current="${currentPath == path} ? 'page'" th:text="${label}"></a>
 <div class="container">
   <nav th:fragment="menu" id="sidebar">
     <h2>
@@ -13,80 +15,80 @@
     </h2>
     <ul>
       <li>
-        <a th:href="@{/overview(body=${bodyId})}" th:text="#{overview}">Overview</a>
+        <a th:replace="~{:: menuLink('/overview', #{overview})}">Overview</a>
       </li>
       <li>
-        <a th:href="@{/flights(body=${bodyId})}" th:text="#{flights}">Flights</a>
+        <a th:replace="~{:: menuLink('/flights', #{flights})}">Flights</a>
       </li>
       <li>
-        <a th:href="@{/flights/send(body=${bodyId})}" th:text="#{sendFleet}">Send Fleet</a>
+        <a th:replace="~{:: menuLink('/flights/send', #{sendFleet})}">Send Fleet</a>
       </li>
       <li>
-        <a th:href="@{/resources(body=${bodyId})}" th:text="#{resources}">Resources</a>
+        <a th:replace="~{:: menuLink('/resources', #{resources})}">Resources</a>
       </li>
       <li>
-        <a th:href="@{/buildings(body=${bodyId})}" th:text="#{buildings}">Buildings</a>
+        <a th:replace="~{:: menuLink('/buildings', #{buildings})}">Buildings</a>
       </li>
       <li>
-        <a th:href="@{/technologies(body=${bodyId})}" th:text="#{technologies}">Technologies</a>
+        <a th:replace="~{:: menuLink('/technologies', #{technologies})}">Technologies</a>
       </li>
       <li>
-        <a th:href="@{/shipyard(body=${bodyId},type=${T(com.github.retro_game.retro_game.dto.UnitTypeDto).FLEET})}"
-           th:text="#{shipyard}">Shipyard</a>
+        <a th:with="unitType=${T(com.github.retro_game.retro_game.dto.UnitTypeDto).FLEET}"
+           th:href="@{/shipyard(body=${bodyId},type=${unitType})}"
+           th:aria-current="${currentPath == '/shipyard' and type == unitType} ? 'page'" th:text="#{shipyard}">Shipyard</a>
       </li>
       <li>
-        <a th:href="@{/shipyard(body=${bodyId},type=${T(com.github.retro_game.retro_game.dto.UnitTypeDto).DEFENSE})}"
-           th:text="#{defense}">Defense</a>
+        <a th:with="unitType=${T(com.github.retro_game.retro_game.dto.UnitTypeDto).DEFENSE}"
+           th:href="@{/shipyard(body=${bodyId},type=${unitType})}"
+           th:aria-current="${currentPath == '/shipyard' and type == unitType} ? 'page'" th:text="#{defense}">Defense</a>
       </li>
       <li>
-        <a th:with="c=${ctx.curBody.coordinates}"
+        <a th:with="c=${ctx.curBody.coordinates}" th:aria-current="${currentPath == '/galaxy'} ? 'page'"
            th:href="@{/galaxy(body=${bodyId},galaxy=${c.galaxy},system=${c.system})}" th:text="#{galaxy}">Galaxy</a>
       </li>
       <li>
-        <a th:href="@{/empire(body=${bodyId})}" th:text="#{empire}">Empire</a>
+        <a th:replace="~{:: menuLink('/empire', #{empire})}">Empire</a>
+      </li>
+      <li th:with="count=${@allianceService.getCurrentUserAlliance(bodyId)?.numApplications}">
+        <a th:replace="~{:: menuLink('/alliance', #{alliance} + ${count > 0 ? ' (' + count + ')' : ''})}">Alliance</a>
+      </li>
+      <li th:with="count=${@reportService.getSummary(bodyId).totalReports}">
+        <a th:replace="~{:: menuLink('/reports', #{reports} + ${count > 0 ? ' (' + count + ')' : ''})}">Reports</a>
+      </li>
+      <li th:with="count=${@messageSummaryService.get(bodyId).totalMessages}">
+        <a th:replace="~{:: menuLink('/messages', #{messages} + ${count > 0 ? ' (' + count + ')' : ''})}">Messages</a>
       </li>
       <li>
-        <a th:href="@{/alliance(body=${bodyId})}" th:with="summary=${@allianceService.getCurrentUserAlliance(bodyId)}"
-           th:text="#{alliance} + ${summary?.numApplications > 0 ? ' (' + summary?.numApplications + ')' : ''}">Alliance</a>
-      </li>
-      <li>
-        <a th:href="@{/reports(body=${bodyId})}" th:with="summary=${@reportService.getSummary(bodyId)}"
-           th:text="#{reports} + ${summary.totalReports > 0 ? ' (' + summary.totalReports + ')' : ''}"></a>
-      </li>
-      <li>
-        <a th:href="@{/messages(body=${bodyId})}" th:with="summary=${@messageSummaryService.get(bodyId)}"
-           th:text="#{messages} + ${summary.totalMessages > 0 ? ' (' + summary.totalMessages + ')' : ''}"></a>
-      </li>
-      <li>
-        <a th:href="@{/ranking(body=${bodyId},kind='OVERALL')}" th:text="#{ranking}">Ranking</a>
+        <a th:href="@{/ranking(body=${bodyId},kind='OVERALL')}"
+           th:aria-current="${currentPath == '/ranking'} ? 'page'" th:text="#{ranking}">Ranking</a>
       </li>
       <li>
         <a th:href="@{/statistics/summary(body=${bodyId},user=${ctx.id})}"
-           th:text="#{statistics}">Statistics</a>
+           th:aria-current="${currentPath == '/statistics/summary'} ? 'page'" th:text="#{statistics}">Statistics</a>
       </li>
       <li>
-        <a th:href="@{/records(body=${bodyId})}" th:text="#{records}">Records</a>
+        <a th:replace="~{:: menuLink('/records', #{records})}">Records</a>
       </li>
       <li th:if="${@environment.getProperty('retro-game.hall-of-fame-enabled') == 'true'}">
-        <a th:href="@{/hall-of-fame(body=${bodyId})}" th:text="#{hallOfFame}">Hall of Fame</a>
+        <a th:replace="~{:: menuLink('/hall-of-fame', #{hallOfFame})}">Hall of Fame</a>
       </li>
       <li>
-        <a th:href="@{/technology-tree(body=${bodyId})}" th:text="#{techTree}">Tech Tree</a>
+        <a th:replace="~{:: menuLink('/technology-tree', #{techTree})}">Tech Tree</a>
       </li>
       <li>
-        <a th:href="@{/info(body=${bodyId})}" th:text="#{info}">Info</a>
+        <a th:replace="~{:: menuLink('/info', #{info})}">Info</a>
       </li>
       <li>
-        <a th:href="@{/rapid-fire-table(body=${bodyId})}" th:text="#{rfTable}">RF Table</a>
+        <a th:replace="~{:: menuLink('/rapid-fire-table', #{rfTable})}">RF Table</a>
       </li>
       <li>
-        <a th:href="@{/pranger(body=${bodyId})}" th:text="#{pranger}">Pranger</a>
+        <a th:replace="~{:: menuLink('/pranger', #{pranger})}">Pranger</a>
       </li>
       <li>
-        <a th:href="@{/settings(body=${bodyId})}" th:text="#{settings}">Settings</a>
+        <a th:replace="~{:: menuLink('/settings', #{settings})}">Settings</a>
       </li>
       <li sec:authorize="hasRole('ADMIN')">
-        <a th:href="@{/admin/}" th:text="#{admin}">Admin</a>
+        <a th:href="@{/admin/}" th:aria-current="${currentPath == '/admin/'} ? 'page'" th:text="#{admin}">Admin</a>
       </li>
     </ul>
   </nav>
