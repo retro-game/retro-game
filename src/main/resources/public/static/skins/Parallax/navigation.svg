@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="552" viewBox="0 0 24 552"
+     fill="none" stroke="black" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Overview, flights, send fleet -->
+  <path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/>
+  <path transform="translate(0 24)" d="M4 18c0-9 16 0 16-12M4 15a3 3 0 1 1-.01 0M17 6a3 3 0 1 1 0 .01M3 6h8l-3-3m3 3L8 9"/>
+  <path transform="translate(0 48)" d="M2 10 22 2l-8 20-3-9zM11 13 22 2"/>
+  <!-- Economy, construction, research -->
+  <path transform="translate(0 72)" d="m3 7 9-5 9 5-9 5zM3 7v10l9 5 9-5V7M12 12v10M7.5 4.5l9 5"/>
+  <path transform="translate(0 96)" d="M2 21h20M4 21V9h6V3h6v10h4v8M10 9v12m6-8v8M7 13v1m6-7v1m0 4v1"/>
+  <path transform="translate(0 120)" d="M8 3h8m-6 0v7L4 19q-1 2 2 2h12q3 0 2-2l-6-9V3M8 14h8"/>
+  <!-- Shipyard, defense, galaxy -->
+  <path transform="translate(0 144)" d="M8 15C8 9 14 3 21 3c0 7-6 13-12 13zM10 9H6l-4 4h6m7 1v4l-4 4v-6M6 18l-3 3M15 9h.1"/>
+  <path transform="translate(0 168)" d="M12 2 3 6v5c0 5 4 8 9 11 5-3 9-6 9-11V6zM12 7v9"/>
+  <g transform="translate(0 192) rotate(-30 12 12)">
+    <circle cx="12" cy="12" r="8"/><ellipse cx="12" cy="12" rx="11" ry="2.7"/>
+  </g>
+  <!-- Empire, alliance, reports, messages -->
+  <path transform="translate(0 216)" d="M3 6l5 5 4-8 4 8 5-5-2 11H5zM6 21h12"/>
+  <g transform="translate(0 240)">
+    <circle cx="9" cy="8" r="4"/><path d="M2 20v-1a7 5 0 0 1 14 0v1M16 5a4 4 0 0 1 0 7m2 3q4 1 4 5"/>
+  </g>
+  <path transform="translate(0 264)" d="M5 3h10l4 4v14H5zM9 9h3m-3 4h6m-6 4h6"/>
+  <path transform="translate(0 288)" d="M2 5h20v14H2zM2 6l10 8L22 6"/>
+  <!-- Ranking, statistics, records, hall of fame -->
+  <path transform="translate(0 312)" d="M3 21V10h6V4h6v10h6v7zM9 10v11m6-7v7"/>
+  <path transform="translate(0 336)" d="M3 3v17h18M6 15l5-6 4 3 6-8"/>
+  <g transform="translate(0 360)">
+    <circle cx="12" cy="9" r="6"/><path d="M8 14 6 22l6-3 6 3-2-8"/>
+  </g>
+  <path transform="translate(0 384)" d="M6 3h12v5a6 7 0 0 1-12 0zM6 5H2q0 7 5 7m11-7h4q0 7-5 7m-5 3v6m-5 0h10"/>
+  <!-- Tech tree, info, RF table, pranger, settings, admin -->
+  <path transform="translate(0 408)" d="M9 2h6v6H9zM2 16h6v6H2zm14 0h6v6h-6zM5 16v-4h14v4m-7-4V8"/>
+  <g transform="translate(0 432)">
+    <circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v.3"/>
+  </g>
+  <path transform="translate(0 456)" d="M3 4h18v16H3zM3 9h18M3 14h18M9 9v11"/>
+  <path transform="translate(0 480)" d="m10 3 8 8-4 4-8-8zm0 8-7 7 2 2 7-7m0 8h9"/>
+  <path transform="translate(0 504)" d="M3 6h5m4 0h9M3 12h10m4 0h4M3 18h3m4 0h11M8 4h4v4H8zm5 6h4v4h-4zm-7 6h4v4H6z"/>
+  <path transform="translate(0 528)" d="M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/>
+</svg>
