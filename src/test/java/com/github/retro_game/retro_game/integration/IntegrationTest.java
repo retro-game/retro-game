@@ -1,6 +1,7 @@
 package com.github.retro_game.retro_game.integration;
 
 import com.github.retro_game.retro_game.Application;
+import com.github.retro_game.retro_game.service.impl.EventRunner;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -16,7 +17,7 @@ import org.testcontainers.utility.DockerImageName;
 
 // All integration tests share one application context: don't configure it in a subclass.
 @SpringBootTest(
-    classes = {Application.class, Fixtures.class},
+    classes = {Application.class, EventRunner.class, Fixtures.class},
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
     properties = {
         "spring.datasource.url=jdbc:tc:postgresql:18-trixie:///databasename?TC_INITSCRIPT=file:sql/schema.sql",
@@ -34,6 +35,8 @@ public abstract class IntegrationTest {
   protected MockMvcTester mvc;
   @Autowired
   protected Fixtures fixtures;
+  @Autowired
+  protected EventRunner events;
 
   @DynamicPropertySource
   static void redisProperties(DynamicPropertyRegistry registry) {

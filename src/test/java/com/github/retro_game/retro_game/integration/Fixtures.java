@@ -1,6 +1,7 @@
 package com.github.retro_game.retro_game.integration;
 
 import com.github.retro_game.retro_game.cache.CacheObserver;
+import com.github.retro_game.retro_game.cache.StatisticsCache;
 import com.github.retro_game.retro_game.entity.BodiesSortOrder;
 import com.github.retro_game.retro_game.entity.Body;
 import com.github.retro_game.retro_game.entity.BodyType;
@@ -27,9 +28,11 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.Collections;
 import java.util.Date;
+import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
@@ -45,6 +48,7 @@ public class Fixtures {
   private final BodyRepository bodyRepository;
   private final UserDetailsService userDetailsService;
   private final CacheObserver cacheObserver;
+  private final StatisticsCache statisticsCache;
   private final JdbcTemplate jdbcTemplate;
   private final TransactionTemplate transactionTemplate;
   private String truncateStatement;
@@ -55,6 +59,7 @@ public class Fixtures {
                   BodyRepository bodyRepository,
                   UserDetailsService userDetailsService,
                   CacheObserver cacheObserver,
+                  StatisticsCache statisticsCache,
                   JdbcTemplate jdbcTemplate,
                   PlatformTransactionManager transactionManager) {
     this.defaultLanguage = defaultLanguage;
@@ -63,6 +68,7 @@ public class Fixtures {
     this.bodyRepository = bodyRepository;
     this.userDetailsService = userDetailsService;
     this.cacheObserver = cacheObserver;
+    this.statisticsCache = statisticsCache;
     this.jdbcTemplate = jdbcTemplate;
     // Commits even when the test itself is transactional.
     this.transactionTemplate = new TransactionTemplate(transactionManager);
@@ -78,7 +84,7 @@ public class Fixtures {
     return Date.from(Instant.ofEpochSecond(Instant.now().getEpochSecond()));
   }
 
-  // Empties every table. Ids are not reset, the caches are keyed by them.
+  // Empties every table, and the ranking. Ids are not reset, the other caches are keyed by them.
   public void wipe() {
     SecurityContextHolder.clearContext();
     inTransaction(() -> {
@@ -88,6 +94,7 @@ public class Fixtures {
         truncateStatement = "truncate " + String.join(", ", tables);
       }
       jdbcTemplate.execute(truncateStatement);
+      statisticsCache.update(now());
     });
   }
 
@@ -189,9 +196,29 @@ public class Fixtures {
     });
   }
 
+  // Gives the users the same points, so that noob protection lets them attack each other. Without a ranking
+  // everyone is a noob.
+  public void rankEqually(long... userIds) {
+    inTransaction(() -> {
+      var at = now();
+      for (var kind : List.of("overall", "buildings", "technologies", "fleet", "defense")) {
+        for (var userId : userIds) {
+          jdbcTemplate.update("insert into " + kind + "_statistics (user_id, at, points, rank) values (?, ?, 1000, 1)",
+              userId, new Timestamp(at.getTime()));
+        }
+      }
+      statisticsCache.update(at);
+    });
+  }
+
   // For requests: .with(fixtures.signedIn(userId))
   public RequestPostProcessor signedIn(long userId) {
-    return SecurityMockMvcRequestPostProcessors.user(principal(userId));
+    var user = SecurityMockMvcRequestPostProcessors.user(principal(userId));
+    // There is no session as after a real sign-in, and a long page with a form can't start one for its CSRF token.
+    // So a GET brings a token. A POST doesn't, it has to ask for one.
+    var csrf = SecurityMockMvcRequestPostProcessors.csrf();
+    return request -> user.postProcessRequest(
+        "GET".equals(request.getMethod()) ? csrf.postProcessRequest(request) : request);
   }
 
   // For service calls. A request through mvc clears it.

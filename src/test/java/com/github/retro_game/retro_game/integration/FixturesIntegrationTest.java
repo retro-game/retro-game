@@ -1,18 +1,31 @@
 package com.github.retro_game.retro_game.integration;
 
+import com.github.retro_game.retro_game.entity.BuildingKind;
+import com.github.retro_game.retro_game.entity.Resources;
+import com.github.retro_game.retro_game.entity.TechnologyKind;
+import com.github.retro_game.retro_game.repository.BodyRepository;
+import com.github.retro_game.retro_game.repository.UserRepository;
 import com.github.retro_game.retro_game.service.UserService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.env.Environment;
+import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 
+import java.util.Map;
+
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 
 public class FixturesIntegrationTest extends IntegrationTest {
+  @Autowired
+  private BodyRepository bodyRepository;
   @Autowired
   private Environment environment;
   @Autowired
   private JdbcTemplate jdbcTemplate;
+  @Autowired
+  private UserRepository userRepository;
   @Autowired
   private UserService userService;
 
@@ -60,5 +73,27 @@ public class FixturesIntegrationTest extends IntegrationTest {
     fixtures.actAs(alice);
 
     assertThat(userService.getCurrentUserContext(planet)).isNotNull();
+  }
+
+  @Test
+  public void events_completeABuildingAndAResearch() {
+    var alice = fixtures.user("alice");
+    var planet = fixtures.planet(alice, 1, 1, 4, body -> {
+      body.setBuildings(Map.of(BuildingKind.RESEARCH_LAB, 1));
+      body.setResources(new Resources(10000, 10000, 10000));
+    });
+    for (var form : Map.of("/buildings/construct", "METAL_MINE", "/technologies/research", "ENERGY_TECHNOLOGY")
+        .entrySet()) {
+      assertThat(mvc.post().uri(form.getKey()).param("body", "" + planet).param("kind", form.getValue())
+          .with(fixtures.signedIn(alice)).with(csrf()))
+          .hasStatus(HttpStatus.FOUND);
+    }
+
+    events.runNext();
+    events.runNext();
+
+    assertThat(bodyRepository.findById(planet).orElseThrow().getBuildingLevel(BuildingKind.METAL_MINE)).isEqualTo(1);
+    assertThat(userRepository.findById(alice).orElseThrow().getTechnologyLevel(TechnologyKind.ENERGY_TECHNOLOGY))
+        .isEqualTo(1);
   }
 }
