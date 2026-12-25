@@ -1,0 +1,336 @@
+package com.github.retro_game.retro_game.integration;
+
+import com.github.retro_game.retro_game.dto.TechnologyKindDto;
+import com.github.retro_game.retro_game.dto.TechnologyQueueEntryDto;
+import com.github.retro_game.retro_game.dto.TechnologyQueueErrorDto;
+import com.github.retro_game.retro_game.entity.Body;
+import com.github.retro_game.retro_game.entity.BuildingKind;
+import com.github.retro_game.retro_game.entity.Event;
+import com.github.retro_game.retro_game.entity.Resources;
+import com.github.retro_game.retro_game.entity.TechnologyKind;
+import com.github.retro_game.retro_game.entity.TechnologyQueueEntry;
+import com.github.retro_game.retro_game.entity.User;
+import com.github.retro_game.retro_game.repository.BodyRepository;
+import com.github.retro_game.retro_game.repository.EventRepository;
+import com.github.retro_game.retro_game.repository.UserRepository;
+import com.github.retro_game.retro_game.service.TechnologyService;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.web.servlet.assertj.MvcTestResult;
+
+import java.time.Duration;
+import java.util.List;
+import java.util.Map;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+
+// The research queue from the player's request to the finished technology. A user has one queue for all planets, and
+// each entry is paid for by the planet that researches it.
+public class TechnologiesIntegrationTest extends IntegrationTest {
+  // More than the storage holds, so nothing is produced and the resources are exact.
+  private static final double RICH = 1e6;
+
+  @Autowired
+  private TechnologyService technologyService;
+  @Autowired
+  private BodyRepository bodyRepository;
+  @Autowired
+  private EventRepository eventRepository;
+  @Autowired
+  private UserRepository userRepository;
+
+  private long alice;
+  private long home;
+  private long colony;
+
+  @BeforeEach
+  public void setUp() {
+    alice = fixtures.user("alice");
+    home = planet(1, 2, RICH);
+    colony = planet(2, 3, RICH);
+  }
+
+  @Test
+  public void research_fromThePage() {
+    research(home, TechnologyKindDto.ENERGY_TECHNOLOGY);
+
+    assertResources(home, RICH, RICH - 800, RICH - 400);
+    // 3.6 * 800 / (1 + 2)
+    assertThat(runningTime(home)).isEqualTo(Duration.ofSeconds(960));
+    assertThat(mvc.get().uri("/technologies").param("body", "" + home).with(fixtures.signedIn(alice)))
+        .hasStatusOk()
+        .bodyText().contains("data-timer=\"" + event().getAt().getTime() / 1000 + "\"")
+        .contains("name=\"sequence-number\" type=\"hidden\" value=\"1\"");
+
+    events.runNext();
+
+    assertThat(user().getTechnologyLevel(TechnologyKind.ENERGY_TECHNOLOGY)).isEqualTo(1);
+    assertResources(home, RICH, RICH - 800, RICH - 400);
+    assertIdle();
+  }
+
+  @Test
+  public void queue_finishesWhenThePageSays() {
+    research(home, TechnologyKindDto.ENERGY_TECHNOLOGY);
+    research(home, TechnologyKindDto.IMPULSE_DRIVE);
+    research(colony, TechnologyKindDto.COMPUTER_TECHNOLOGY);
+    research(home, TechnologyKindDto.ENERGY_TECHNOLOGY);
+    // Only the running entry is paid for.
+    assertResources(home, RICH, RICH - 800, RICH - 400);
+    assertResources(colony, RICH, RICH, RICH);
+
+    var queue = shownQueue();
+    // The impulse drive needs the energy technology.
+    assertThat(queue)
+        .extracting(TechnologyQueueEntryDto::sequence, TechnologyQueueEntryDto::level, TechnologyQueueEntryDto::bodyId,
+            TechnologyQueueEntryDto::upMovable, TechnologyQueueEntryDto::downMovable,
+            TechnologyQueueEntryDto::cancelable)
+        .containsExactly(
+            tuple(1, 1, home, false, false, false),
+            tuple(2, 1, home, false, true, true),
+            tuple(3, 1, colony, true, true, true),
+            tuple(4, 2, home, true, false, true));
+
+    var energyAt = events.runNext();
+    assertResources(home, RICH - 2000, RICH - 4800, RICH - 1000);
+    var impulseAt = events.runNext();
+    assertResources(colony, RICH, RICH - 400, RICH - 600);
+    var computerAt = events.runNext();
+    assertResources(home, RICH - 2000, RICH - 6400, RICH - 1800);
+    var secondEnergyAt = events.runNext();
+
+    assertThat(queue).extracting(entry -> entry.finishAt().toInstant())
+        .containsExactly(energyAt.toInstant(), impulseAt.toInstant(), computerAt.toInstant(),
+            secondEnergyAt.toInstant());
+    // 3.6 * 6000 / (1 + 2) and 3.6 * 400 / (1 + 3)
+    assertThat(impulseAt.getTime() - energyAt.getTime()).isEqualTo(7_200_000);
+    assertThat(computerAt.getTime() - impulseAt.getTime()).isEqualTo(360_000);
+    assertThat(user().getTechnologies()).containsAllEntriesOf(Map.of(TechnologyKind.ENERGY_TECHNOLOGY, 2,
+        TechnologyKind.IMPULSE_DRIVE, 1, TechnologyKind.COMPUTER_TECHNOLOGY, 1));
+    assertIdle();
+  }
+
+  @Test
+  public void researchNetwork_joinsTheBiggestLabs() {
+    planet(3, 1, RICH);
+    fixtures.inTransaction(() -> userRepository.findById(alice).orElseThrow()
+        .setTechnologyLevel(TechnologyKind.INTERGALACTIC_RESEARCH_NETWORK, 1));
+
+    // One more lab joins, the colony's: 3.6 * 800 / (1 + 2 + 3) / 1.2.
+    research(home, TechnologyKindDto.ENERGY_TECHNOLOGY);
+    assertThat(runningTime(home)).isEqualTo(Duration.ofSeconds(400));
+    act(home, "cancel", 1);
+
+    // This one needs a lab of level 3, so home's doesn't join: 3.6 * 1200 / (1 + 3) / 1.2.
+    research(colony, TechnologyKindDto.ESPIONAGE_TECHNOLOGY);
+    assertThat(runningTime(colony)).isEqualTo(Duration.ofSeconds(900));
+  }
+
+  @Test
+  public void research_refused() {
+    // It needs a bigger lab.
+    assertRefused(home, "research", TechnologyKindDto.ESPIONAGE_TECHNOLOGY,
+        TechnologyQueueErrorDto.REQUIREMENTS_NOT_MET);
+    // It needs the energy technology, which counts once it is in the queue.
+    assertRefused(home, "research", TechnologyKindDto.IMPULSE_DRIVE, TechnologyQueueErrorDto.REQUIREMENTS_NOT_MET);
+    research(home, TechnologyKindDto.ENERGY_TECHNOLOGY);
+    research(home, TechnologyKindDto.IMPULSE_DRIVE);
+    act(home, "cancel", 2);
+    act(home, "cancel", 1);
+
+    var poor = planet(3, 12, 0);
+    assertRefused(poor, "research", TechnologyKindDto.ENERGY_TECHNOLOGY,
+        TechnologyQueueErrorDto.NOT_ENOUGH_RESOURCES);
+    // It costs nothing but needs 300000 energy.
+    assertRefused(poor, "research", TechnologyKindDto.GRAVITON_TECHNOLOGY, TechnologyQueueErrorDto.NOT_ENOUGH_ENERGY);
+
+    for (var i = 0; i < 10; i++) {
+      research(home, TechnologyKindDto.ENERGY_TECHNOLOGY);
+    }
+    assertRefused(home, "research", TechnologyKindDto.COMPUTER_TECHNOLOGY, TechnologyQueueErrorDto.QUEUE_FULL);
+  }
+
+  @Test
+  public void cancel_refundsThePlanetThatPaid() {
+    research(home, TechnologyKindDto.ENERGY_TECHNOLOGY);
+    research(home, TechnologyKindDto.ENERGY_TECHNOLOGY);
+    research(colony, TechnologyKindDto.COMPUTER_TECHNOLOGY);
+    var event = event();
+
+    // A waiting entry wasn't paid for.
+    act(home, "cancel", 2);
+    assertThat(user().getTechnologyQueue()).containsExactly(
+        Map.entry(1, new TechnologyQueueEntry(TechnologyKind.ENERGY_TECHNOLOGY, home)),
+        Map.entry(3, new TechnologyQueueEntry(TechnologyKind.COMPUTER_TECHNOLOGY, colony)));
+    assertResources(home, RICH, RICH - 800, RICH - 400);
+    assertThat(event()).usingRecursiveComparison().isEqualTo(event);
+
+    // The next entry starts on the colony in place of the running one.
+    act(home, "cancel", 1);
+    assertThat(user().getTechnologyQueue()).containsExactly(
+        Map.entry(3, new TechnologyQueueEntry(TechnologyKind.COMPUTER_TECHNOLOGY, colony)));
+    assertResources(home, RICH, RICH, RICH);
+    assertResources(colony, RICH, RICH - 400, RICH - 600);
+    assertThat(runningTime(home)).isEqualTo(Duration.ofSeconds(360));
+
+    act(home, "cancel", 3);
+    assertResources(colony, RICH, RICH, RICH);
+    assertIdle();
+  }
+
+  @Test
+  public void move_swapsTwoEntries() {
+    research(home, TechnologyKindDto.ENERGY_TECHNOLOGY);
+    research(colony, TechnologyKindDto.ESPIONAGE_TECHNOLOGY);
+    research(colony, TechnologyKindDto.COMPUTER_TECHNOLOGY);
+    var event = event();
+
+    act(home, "move-up", 3);
+    assertQueue(TechnologyKind.ENERGY_TECHNOLOGY, TechnologyKind.COMPUTER_TECHNOLOGY,
+        TechnologyKind.ESPIONAGE_TECHNOLOGY);
+    assertThat(event()).usingRecursiveComparison().isEqualTo(event);
+    assertResources(colony, RICH, RICH, RICH);
+
+    // The computer technology starts on the colony, and home gets its resources back.
+    act(home, "move-down", 1);
+    assertQueue(TechnologyKind.COMPUTER_TECHNOLOGY, TechnologyKind.ENERGY_TECHNOLOGY,
+        TechnologyKind.ESPIONAGE_TECHNOLOGY);
+    assertThat(runningTime(colony)).isEqualTo(Duration.ofSeconds(360));
+    assertResources(home, RICH, RICH, RICH);
+    assertResources(colony, RICH, RICH - 400, RICH - 600);
+
+    act(home, "move-up", 2);
+    assertQueue(TechnologyKind.ENERGY_TECHNOLOGY, TechnologyKind.COMPUTER_TECHNOLOGY,
+        TechnologyKind.ESPIONAGE_TECHNOLOGY);
+    assertThat(runningTime(home)).isEqualTo(Duration.ofSeconds(960));
+    assertResources(home, RICH, RICH - 800, RICH - 400);
+    assertResources(colony, RICH, RICH, RICH);
+  }
+
+  @Test
+  public void cancelAndMove_refused() {
+    research(home, TechnologyKindDto.ENERGY_TECHNOLOGY);
+    research(home, TechnologyKindDto.IMPULSE_DRIVE);
+    // The impulse drive needs the energy technology before it.
+    assertRefused(home, "cancel", 1, TechnologyQueueErrorDto.CANNOT_CANCEL);
+    assertRefused(home, "move-down", 1, TechnologyQueueErrorDto.CANNOT_MOVE);
+    assertRefused(home, "move-up", 2, TechnologyQueueErrorDto.CANNOT_MOVE);
+    // The first and the last.
+    assertRefused(home, "move-up", 1, TechnologyQueueErrorDto.CANNOT_MOVE);
+    assertRefused(home, "move-down", 2, TechnologyQueueErrorDto.CANNOT_MOVE);
+    for (var action : List.of("cancel", "move-up", "move-down")) {
+      assertRefused(home, action, 3, TechnologyQueueErrorDto.NO_SUCH_QUEUE_ENTRY);
+    }
+
+    // The next entry's planet can't pay.
+    act(home, "cancel", 2);
+    var poor = planet(3, 1, 0);
+    research(poor, TechnologyKindDto.COMPUTER_TECHNOLOGY);
+    assertRefused(home, "cancel", 1, TechnologyQueueErrorDto.NOT_ENOUGH_RESOURCES);
+    assertRefused(home, "move-down", 1, TechnologyQueueErrorDto.NOT_ENOUGH_RESOURCES);
+  }
+
+  @Test
+  public void finishedEntry_dropsThoseThatCannotStart() {
+    var poor = planet(3, 12, 0);
+    research(home, TechnologyKindDto.ENERGY_TECHNOLOGY);
+    research(poor, TechnologyKindDto.COMPUTER_TECHNOLOGY);
+    research(poor, TechnologyKindDto.GRAVITON_TECHNOLOGY);
+    research(home, TechnologyKindDto.ENERGY_TECHNOLOGY);
+
+    var finishedAt = events.runNext();
+
+    assertThat(user().getTechnologyQueue()).containsExactly(
+        Map.entry(4, new TechnologyQueueEntry(TechnologyKind.ENERGY_TECHNOLOGY, home)));
+    // The second level: 3.6 * 1600 / (1 + 2).
+    assertThat(Duration.between(finishedAt.toInstant(), event().getAt().toInstant()))
+        .isEqualTo(Duration.ofSeconds(1920));
+    assertResources(home, RICH, RICH - 2400, RICH - 1200);
+  }
+
+  @Test
+  public void errors_haveAMessage() {
+    for (var error : TechnologyQueueErrorDto.values()) {
+      assertThat(mvc.get().uri("/technologies").param("body", "" + home).param("error", error.name())
+          .with(fixtures.signedIn(alice)))
+          .hasStatusOk()
+          .bodyText().contains("<td class=\"error\">").doesNotContain("??");
+    }
+  }
+
+  private long planet(int position, int labLevel, double resources) {
+    return fixtures.planet(alice, 1, 1, position, body -> {
+      body.setBuildings(Map.of(BuildingKind.RESEARCH_LAB, labLevel));
+      body.setResources(new Resources(resources, resources, resources));
+    });
+  }
+
+  private void research(long body, TechnologyKindDto kind) {
+    act(body, "research", kind);
+  }
+
+  // The argument is a kind or a sequence number.
+  private void act(long body, String action, Object argument) {
+    assertThat(request(body, action, argument)).hasRedirectedUrl("/technologies?body=" + body);
+  }
+
+  private void assertRefused(long bodyId, String action, Object argument, TechnologyQueueErrorDto error) {
+    var queue = user().getTechnologyQueue();
+    var resources = body(bodyId).getResources();
+    var eventsBefore = eventRepository.findAll();
+
+    assertThat(request(bodyId, action, argument))
+        .hasRedirectedUrl("/technologies?body=" + bodyId + "&error=" + error);
+
+    assertThat(user().getTechnologyQueue()).isEqualTo(queue);
+    assertThat(body(bodyId).getResources()).usingRecursiveComparison().isEqualTo(resources);
+    assertThat(eventRepository.findAll()).usingRecursiveComparison().isEqualTo(eventsBefore);
+  }
+
+  private MvcTestResult request(long body, String action, Object argument) {
+    return mvc.post().uri("/technologies/" + action).param("body", "" + body)
+        .param(argument instanceof TechnologyKindDto ? "kind" : "sequence-number", "" + argument)
+        .with(fixtures.signedIn(alice)).with(csrf()).exchange();
+  }
+
+  private List<TechnologyQueueEntryDto> shownQueue() {
+    fixtures.actAs(alice);
+    return technologyService.getTechnologiesAndQueuePair(home).queue();
+  }
+
+  private User user() {
+    return userRepository.findById(alice).orElseThrow();
+  }
+
+  private Body body(long id) {
+    return bodyRepository.findById(id).orElseThrow();
+  }
+
+  // The only event.
+  private Event event() {
+    assertThat(eventRepository.count()).isEqualTo(1);
+    return eventRepository.findAll().getFirst();
+  }
+
+  // From the last change of the queue, on this body, to the end of the running entry.
+  private Duration runningTime(long body) {
+    return Duration.between(body(body).getUpdatedAt().toInstant(), event().getAt().toInstant());
+  }
+
+  private void assertResources(long body, double metal, double crystal, double deuterium) {
+    assertThat(body(body).getResources()).usingRecursiveComparison()
+        .isEqualTo(new Resources(metal, crystal, deuterium));
+  }
+
+  private void assertQueue(TechnologyKind... kinds) {
+    assertThat(user().getTechnologyQueue().values()).extracting(TechnologyQueueEntry::kind).containsExactly(kinds);
+  }
+
+  private void assertIdle() {
+    assertThat(user().getTechnologyQueue()).isEmpty();
+    assertThat(eventRepository.count()).isZero();
+  }
+}

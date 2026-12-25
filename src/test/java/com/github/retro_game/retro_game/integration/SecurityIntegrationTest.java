@@ -5,6 +5,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 
+import java.util.List;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 
@@ -72,6 +74,22 @@ public class SecurityIntegrationTest extends IntegrationTest {
         .with(fixtures.signedIn(alice)).with(csrf()))
         .hasStatus(HttpStatus.FOUND)
         .hasRedirectedUrl("/buildings?body=" + alicePlanet);
+  }
+
+  @Test
+  public void vacation_blocksTheGameButNotThePages() {
+    var carol = fixtures.user("carol", user -> user.setVacationUntil(Fixtures.now()));
+    var planet = fixtures.planet(carol, 1, 1, 6);
+    for (var path : List.of("/body-settings/abandon", "/buildings/construct", "/flights/send", "/jump-gate/jump",
+        "/party/create", "/shipyard/build", "/technologies/research")) {
+      assertThat(mvc.post().uri(path).param("body", "" + planet).with(fixtures.signedIn(carol)).with(csrf()))
+          .as(path)
+          .hasStatus(HttpStatus.FORBIDDEN);
+    }
+    assertThat(mvc.get().uri("/phalanx").param("body", "" + planet).with(fixtures.signedIn(carol)))
+        .hasStatus(HttpStatus.FORBIDDEN);
+    assertThat(mvc.get().uri("/buildings").param("body", "" + planet).with(fixtures.signedIn(carol)))
+        .hasStatusOk();
   }
 
   @Test
