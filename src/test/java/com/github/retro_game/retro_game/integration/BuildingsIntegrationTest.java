@@ -229,6 +229,47 @@ public class BuildingsIntegrationTest extends IntegrationTest {
   }
 
   @Test
+  public void destroy_startsWithoutTheRequirements() {
+    // The shipyard needs the second level of the robotics factory, but only to be built.
+    var planet = planet(Map.of(BuildingKind.ROBOTICS_FACTORY, 2, BuildingKind.SHIPYARD, 1));
+    destroy(planet, BuildingKindDto.ROBOTICS_FACTORY);
+    destroy(planet, BuildingKindDto.SHIPYARD);
+    events.runNext();
+    assertQueue(planet, BuildingKind.SHIPYARD);
+
+    // So the robotics factory can be cancelled before the demolition.
+    act(planet, "cancel", 2);
+    construct(planet, BuildingKindDto.ROBOTICS_FACTORY);
+    destroy(planet, BuildingKindDto.SHIPYARD);
+    assertThat(shownQueue(planet)).extracting(BuildingQueueEntryDto::cancelable).containsExactly(true, true);
+    act(planet, "cancel", 1);
+
+    events.runNext();
+
+    assertThat(body(planet).getBuildings()).containsAllEntriesOf(Map.of(BuildingKind.ROBOTICS_FACTORY, 1,
+        BuildingKind.SHIPYARD, 0));
+    assertIdle(planet);
+  }
+
+  @Test
+  public void destroy_startsWithoutTheTechnologies() {
+    // Alice lacks the hyperspace technology.
+    var moon = fixtures.moon(alice, 1, 1, 1, body -> {
+      body.setBuildings(Map.of(BuildingKind.LUNAR_BASE, 2, BuildingKind.JUMP_GATE, 1));
+      body.setResources(new Resources(1e7, 1e7, 1e7));
+    });
+    construct(moon, BuildingKindDto.ROBOTICS_FACTORY);
+    destroy(moon, BuildingKindDto.JUMP_GATE);
+    assertThat(shownQueue(moon).getFirst().cancelable()).isTrue();
+
+    act(moon, "move-down", 1);
+    assertQueue(moon, BuildingKind.JUMP_GATE, BuildingKind.ROBOTICS_FACTORY);
+    act(moon, "move-up", 2);
+    act(moon, "cancel", 1);
+    assertQueue(moon, BuildingKind.JUMP_GATE);
+  }
+
+  @Test
   public void destroy_refused() {
     var planet = planet(Map.of(BuildingKind.TERRAFORMER, 1, BuildingKind.METAL_MINE, 1));
     assertRefused(planet, "destroy", BuildingKindDto.TERRAFORMER, BuildingQueueErrorDto.WRONG_BUILDING_KIND);

@@ -194,7 +194,8 @@ public class BuildingsServiceImpl implements BuildingsServiceInternal {
         nextCost.sub(curCost);
 
         if (!body.getResources().greaterOrEqual(nextCost) || nextEnergy > production.totalEnergy() ||
-            !ItemRequirementsUtils.meetsTechnologiesRequirements(Item.get(nextKind), body.getUser())) {
+            (nextAction == BuildingQueueAction.CONSTRUCT &&
+                !ItemRequirementsUtils.meetsTechnologiesRequirements(Item.get(nextKind), body.getUser()))) {
           downMovable = cancelable = false;
         }
       }
@@ -501,7 +502,8 @@ public class BuildingsServiceImpl implements BuildingsServiceInternal {
       }
 
       var secondItem = Item.get(secondKind);
-      if (!ItemRequirementsUtils.meetsTechnologiesRequirements(secondItem, body.getUser())) {
+      if (secondAction == BuildingQueueAction.CONSTRUCT &&
+          !ItemRequirementsUtils.meetsTechnologiesRequirements(secondItem, body.getUser())) {
         logger.info("Moving down entry in building queue failed, requirements not met: bodyId={} sequenceNumber={}",
             bodyId, sequenceNumber);
         throw new RequirementsNotMetException();
@@ -645,7 +647,8 @@ public class BuildingsServiceImpl implements BuildingsServiceInternal {
         }
 
         var item = Item.get(kind);
-        if (!ItemRequirementsUtils.meetsTechnologiesRequirements(item, body.getUser())) {
+        if (action == BuildingQueueAction.CONSTRUCT &&
+            !ItemRequirementsUtils.meetsTechnologiesRequirements(item, body.getUser())) {
           logger.info("Cancelling entry in building queue failed, requirements not met: bodyId={} sequenceNumber={}",
               bodyId, sequenceNumber);
           throw new RequirementsNotMetException();
@@ -767,7 +770,8 @@ public class BuildingsServiceImpl implements BuildingsServiceInternal {
       }
 
       var item = Item.get(entry.kind());
-      if (!ItemRequirementsUtils.meetsRequirements(item, body)) {
+      // An earlier demolition may have undercut the requirements, but they only matter for a construction.
+      if (action == BuildingQueueAction.CONSTRUCT && !ItemRequirementsUtils.meetsRequirements(item, body)) {
         logger.info("Handling building queue, removing entry, requirements not met: bodyId={} kind={}" +
                 " sequenceNumber={}",
             bodyId, entry.kind(), seq);
@@ -928,7 +932,7 @@ public class BuildingsServiceImpl implements BuildingsServiceInternal {
           }
           level--;
         }
-      } else {
+      } else if (currentAction == BuildingQueueAction.CONSTRUCT) {
         var requirements = Item.get(currentKind).getBuildingsRequirements();
         if (requirements.getOrDefault(firstKind, 0) > level) {
           return false;
