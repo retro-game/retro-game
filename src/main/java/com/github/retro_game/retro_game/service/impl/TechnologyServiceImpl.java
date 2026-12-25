@@ -589,6 +589,11 @@ public class TechnologyServiceImpl implements TechnologyServiceInternal {
 
     it.remove();
 
+    // The production up to the event depends on the old level.
+    for (var body : user.getBodies().values()) {
+      bodyServiceInternal.updateResourcesAndShipyard(body, at);
+    }
+
     // Update technologies.
     var oldLevel = user.getTechnologyLevel(entry.kind());
     assert oldLevel >= 0;

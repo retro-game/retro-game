@@ -14,17 +14,20 @@ import com.github.retro_game.retro_game.repository.BodyRepository;
 import com.github.retro_game.retro_game.repository.EventRepository;
 import com.github.retro_game.retro_game.repository.UserRepository;
 import com.github.retro_game.retro_game.service.TechnologyService;
+import com.github.retro_game.retro_game.service.impl.BodyServiceInternal;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
 import java.time.Duration;
+import java.util.Date;
 import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
+import static org.assertj.core.api.Assertions.within;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 
 // The research queue from the player's request to the finished technology. A user has one queue for all planets, and
@@ -35,6 +38,8 @@ public class TechnologiesIntegrationTest extends IntegrationTest {
 
   @Autowired
   private TechnologyService technologyService;
+  @Autowired
+  private BodyServiceInternal bodyServiceInternal;
   @Autowired
   private BodyRepository bodyRepository;
   @Autowired
@@ -270,6 +275,24 @@ public class TechnologiesIntegrationTest extends IntegrationTest {
     assertThat(Duration.between(finishedAt.toInstant(), event().getAt().toInstant()))
         .isEqualTo(Duration.ofSeconds(1920));
     assertResources(home, RICH, RICH - 2400, RICH - 1200);
+  }
+
+  @Test
+  public void finishedEntry_countsFromItsEnd() {
+    fixtures.inTransaction(() -> user().setTechnologyLevel(TechnologyKind.ENERGY_TECHNOLOGY, 5));
+    // The mine lacks energy, so it depends on what the reactor makes of the energy technology.
+    var reactor = fixtures.planet(alice, 1, 1, 12, body -> body.setBuildings(
+        Map.of(BuildingKind.METAL_MINE, 20, BuildingKind.FUSION_REACTOR, 10)));
+    var from = body(reactor).getUpdatedAt().toInstant();
+
+    research(home, TechnologyKindDto.ENERGY_TECHNOLOGY);
+    var finishedAt = events.runNext().toInstant();
+    fixtures.inTransaction(() -> bodyServiceInternal.updateResourcesAndShipyard(body(reactor),
+        Date.from(finishedAt.plus(Duration.ofHours(1)))));
+
+    // 2352 an hour with level 5, then 2571 with level 6.
+    var researchHours = Duration.between(from, finishedAt).toSeconds() / 3600.0;
+    assertThat(body(reactor).getResources().getMetal()).isCloseTo(2352 * researchHours + 2571, within(0.01));
   }
 
   @Test
