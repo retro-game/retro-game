@@ -6,6 +6,14 @@
 </head>
 <body>
 <div layout:fragment="content">
+  <table th:if="${error}">
+    <tr>
+      <th th:text="#{error}">Error</th>
+    </tr>
+    <tr>
+      <td class="error" th:text="${#messages.msg('vacationError.' + error)}"></td>
+    </tr>
+  </table>
   <table>
     <tr>
       <th colspan="2" th:text="#{vacationMode}">Vacation mode</th>

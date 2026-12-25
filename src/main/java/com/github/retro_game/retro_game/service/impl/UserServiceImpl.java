@@ -4,7 +4,6 @@ import com.github.retro_game.retro_game.dto.TechnologyKindDto;
 import com.github.retro_game.retro_game.dto.UserContextDto;
 import com.github.retro_game.retro_game.dto.UserSettingsDto;
 import com.github.retro_game.retro_game.entity.*;
-import com.github.retro_game.retro_game.repository.EventRepository;
 import com.github.retro_game.retro_game.repository.UserRepository;
 import com.github.retro_game.retro_game.security.CustomUser;
 import com.github.retro_game.retro_game.service.ActivityService;
@@ -32,7 +31,6 @@ class UserServiceImpl implements UserServiceInternal {
   private final String defaultLanguage;
   private final String defaultSkin;
   private final PasswordEncoder passwordEncoder;
-  private final EventRepository eventRepository;
   private final UserRepository userRepository;
   private ActivityService activityService;
   private BodyServiceInternal bodyServiceInternal;
@@ -42,12 +40,10 @@ class UserServiceImpl implements UserServiceInternal {
   public UserServiceImpl(@Value("${retro-game.default-language}") String defaultLanguage,
                          @Value("${retro-game.default-skin}") String defaultSkin,
                          PasswordEncoder passwordEncoder,
-                         EventRepository eventRepository,
                          UserRepository userRepository) {
     this.defaultLanguage = defaultLanguage;
     this.defaultSkin = defaultSkin;
     this.passwordEncoder = passwordEncoder;
-    this.eventRepository = eventRepository;
     this.userRepository = userRepository;
   }
 
@@ -232,6 +228,7 @@ class UserServiceImpl implements UserServiceInternal {
   }
 
   @Override
+  @Transactional(isolation = Isolation.REPEATABLE_READ, readOnly = true)
   public boolean canEnableVacationMode() {
     long userId = CustomUser.getCurrentUserId();
     User user = userRepository.getReferenceById(userId);
@@ -249,12 +246,19 @@ class UserServiceImpl implements UserServiceInternal {
       return false;
     }
 
-    // All the following kinds of events take a body id as param. If an event exists, then an non-empty queue exists as
-    // well, thus vacation mode cannot be enabled.
-    List<EventKind> kinds = Arrays.asList(EventKind.BUILDING_QUEUE, EventKind.SHIPYARD_QUEUE,
-        EventKind.TECHNOLOGY_QUEUE);
-    Set<Long> ids = user.getBodies().keySet();
-    return !eventRepository.existsByKindInAndParamIn(kinds, ids);
+    if (!user.getTechnologyQueue().isEmpty()) {
+      return false;
+    }
+
+    // A shipyard's queue is as of the last update of its body.
+    var now = Date.from(Instant.ofEpochSecond(Instant.now().getEpochSecond()));
+    for (var body : user.getBodies().values()) {
+      bodyServiceInternal.updateResourcesAndShipyard(body, now);
+      if (!body.getBuildingQueue().isEmpty() || !body.getShipyardQueue().isEmpty()) {
+        return false;
+      }
+    }
+    return true;
   }
 
   @Override
