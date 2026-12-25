@@ -180,8 +180,8 @@ public class BuildingsServiceImpl implements BuildingsServiceInternal {
       var cancelable = canRemoveTop(state, tail);
 
       // Moving down or cancelling the first entry is equivalent to building the second one, which is the reason
-      // for checking resources.
-      if (first && next != null) {
+      // for checking resources. If neither is possible, the second one may have nothing to destroy yet.
+      if (first && next != null && (downMovable || cancelable)) {
         var nextKind = next.getValue().kind();
         var nextAction = next.getValue().action();
 
@@ -850,7 +850,8 @@ public class BuildingsServiceImpl implements BuildingsServiceInternal {
         }
       } else {
         assert second.action() == BuildingQueueAction.DESTROY;
-        if (!state.buildings.containsKey(second.kind())) {
+        // The first one may be what the second one destroys.
+        if (state.buildings.getOrDefault(second.kind(), 0) == 0) {
           return false;
         }
         var requirements = Item.get(first.kind()).getBuildingsRequirements();

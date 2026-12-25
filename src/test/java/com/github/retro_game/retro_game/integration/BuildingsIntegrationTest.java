@@ -1,5 +1,6 @@
 package com.github.retro_game.retro_game.integration;
 
+import com.github.retro_game.retro_game.dto.BuildingDto;
 import com.github.retro_game.retro_game.dto.BuildingKindDto;
 import com.github.retro_game.retro_game.dto.BuildingQueueEntryDto;
 import com.github.retro_game.retro_game.dto.BuildingQueueErrorDto;
@@ -19,6 +20,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -213,6 +215,81 @@ public class BuildingsIntegrationTest extends IntegrationTest {
   }
 
   @Test
+  public void fields_terraformerMakesRoom() {
+    // Two of the 25 fields are free. A terraformer adds six.
+    var planet = mediumPlanet(Map.of(BuildingKind.ALLIANCE_DEPOT, 7, BuildingKind.NANITE_FACTORY, 1,
+        BuildingKind.SOLAR_PLANT, 15));
+    construct(planet, BuildingKindDto.TERRAFORMER);
+    construct(planet, BuildingKindDto.METAL_MINE);
+    construct(planet, BuildingKindDto.CRYSTAL_MINE);
+    construct(planet, BuildingKindDto.METAL_MINE);
+
+    // The mines need its fields.
+    assertRefused(planet, "cancel", 1, BuildingQueueErrorDto.CANNOT_CANCEL);
+    // One mine can go first, but not both.
+    act(planet, "move-down", 1);
+    assertQueue(planet, BuildingKind.METAL_MINE, BuildingKind.TERRAFORMER, BuildingKind.CRYSTAL_MINE,
+        BuildingKind.METAL_MINE);
+    assertRefused(planet, "move-down", 2, BuildingQueueErrorDto.CANNOT_MOVE);
+    assertRefused(planet, "cancel", 2, BuildingQueueErrorDto.CANNOT_CANCEL);
+    // Without the first mine there is still the terraformer for the others.
+    act(planet, "cancel", 1);
+
+    for (var i = 0; i < 3; i++) {
+      events.runNext();
+    }
+
+    assertThat(body(planet).getBuildings()).containsAllEntriesOf(Map.of(BuildingKind.TERRAFORMER, 1,
+        BuildingKind.CRYSTAL_MINE, 1, BuildingKind.METAL_MINE, 1));
+    assertIdle(planet);
+  }
+
+  @Test
+  public void fields_lunarBaseMakesRoom() {
+    // A moon has one field, and three more with each lunar base.
+    var moon = fixtures.moon(alice, 1, 1, 1, body -> body.setResources(new Resources(RICH, RICH, RICH)));
+    construct(moon, BuildingKindDto.LUNAR_BASE);
+    for (var i = 0; i < 3; i++) {
+      construct(moon, BuildingKindDto.ROBOTICS_FACTORY);
+    }
+    assertRefused(moon, "construct", BuildingKindDto.ROBOTICS_FACTORY, BuildingQueueErrorDto.NO_MORE_FREE_FIELDS);
+
+    // There would be no field left for the lunar base.
+    assertRefused(moon, "move-down", 1, BuildingQueueErrorDto.CANNOT_MOVE);
+    assertRefused(moon, "cancel", 1, BuildingQueueErrorDto.CANNOT_CANCEL);
+
+    // A lunar base further back makes room for those behind it.
+    var otherMoon = fixtures.moon(alice, 1, 1, 2, body -> {
+      body.setBuildings(Map.of(BuildingKind.LUNAR_BASE, 1));
+      body.setResources(new Resources(RICH, RICH, RICH));
+    });
+    for (var kind : List.of(BuildingKindDto.ROBOTICS_FACTORY, BuildingKindDto.ROBOTICS_FACTORY,
+        BuildingKindDto.LUNAR_BASE, BuildingKindDto.ROBOTICS_FACTORY, BuildingKindDto.ROBOTICS_FACTORY)) {
+      construct(otherMoon, kind);
+    }
+    act(otherMoon, "cancel", 1);
+  }
+
+  @Test
+  public void finishedEntry_dropsThoseThatNeedADroppedTerraformer() {
+    // Two of the 25 fields are free.
+    var planet = mediumPlanet(Map.of(BuildingKind.ALLIANCE_DEPOT, 22, BuildingKind.NANITE_FACTORY, 1));
+    construct(planet, BuildingKindDto.METAL_MINE);
+    construct(planet, BuildingKindDto.TERRAFORMER);
+    construct(planet, BuildingKindDto.CRYSTAL_MINE);
+    construct(planet, BuildingKindDto.SOLAR_PLANT);
+
+    events.runNext();
+    // There is no energy for the terraformer.
+    assertQueue(planet, BuildingKind.CRYSTAL_MINE, BuildingKind.SOLAR_PLANT);
+    events.runNext();
+
+    assertThat(body(planet).getBuildings()).containsAllEntriesOf(Map.of(BuildingKind.METAL_MINE, 1,
+        BuildingKind.CRYSTAL_MINE, 1, BuildingKind.SOLAR_PLANT, 0));
+    assertIdle(planet);
+  }
+
+  @Test
   public void destroy_costsTheLevelBelow() {
     var planet = planet(Map.of(BuildingKind.ROBOTICS_FACTORY, 2));
 
@@ -267,6 +344,27 @@ public class BuildingsIntegrationTest extends IntegrationTest {
     act(moon, "move-up", 2);
     act(moon, "cancel", 1);
     assertQueue(moon, BuildingKind.JUMP_GATE);
+  }
+
+  @Test
+  public void destroy_whatIsStillBeingBuilt() {
+    var planet = planet(Map.of());
+    construct(planet, BuildingKindDto.METAL_MINE);
+    destroy(planet, BuildingKindDto.METAL_MINE);
+
+    // There is nothing to destroy before the mine is built.
+    assertThat(shownQueue(planet))
+        .extracting(BuildingQueueEntryDto::levelFrom, BuildingQueueEntryDto::levelTo,
+            BuildingQueueEntryDto::upMovable, BuildingQueueEntryDto::downMovable, BuildingQueueEntryDto::cancelable)
+        .containsExactly(tuple(0, 1, false, false, false), tuple(1, 0, false, false, true));
+    assertRefused(planet, "move-down", 1, BuildingQueueErrorDto.CANNOT_MOVE);
+    assertRefused(planet, "cancel", 1, BuildingQueueErrorDto.CANNOT_CANCEL);
+
+    events.runNext();
+    events.runNext();
+
+    assertThat(body(planet).getBuildingLevel(BuildingKind.METAL_MINE)).isZero();
+    assertIdle(planet);
   }
 
   @Test
@@ -359,6 +457,63 @@ public class BuildingsIntegrationTest extends IntegrationTest {
   }
 
   @Test
+  public void cancelAndMove_nextCannotStart() {
+    var planet = planet(Map.of(BuildingKind.NANITE_FACTORY, 1));
+    construct(planet, BuildingKindDto.METAL_MINE);
+    construct(planet, BuildingKindDto.TERRAFORMER);
+    assertNextCannotStart(planet, BuildingQueueErrorDto.NOT_ENOUGH_ENERGY);
+
+    // Alice lacks the hyperspace technology.
+    var moon = fixtures.moon(alice, 1, 1, 1, body -> {
+      body.setBuildings(Map.of(BuildingKind.LUNAR_BASE, 1));
+      body.setResources(new Resources(1e7, 1e7, 1e7));
+    });
+    construct(moon, BuildingKindDto.ROBOTICS_FACTORY);
+    construct(moon, BuildingKindDto.JUMP_GATE);
+    assertNextCannotStart(moon, BuildingQueueErrorDto.REQUIREMENTS_NOT_MET);
+  }
+
+  @Test
+  public void move_refusedForARequirementOfTheFirst() {
+    // The shipyard needs both levels of the robotics factory.
+    var planet = planet(Map.of(BuildingKind.ROBOTICS_FACTORY, 2));
+    construct(planet, BuildingKindDto.SHIPYARD);
+    destroy(planet, BuildingKindDto.ROBOTICS_FACTORY);
+
+    assertRefused(planet, "move-down", 1, BuildingQueueErrorDto.CANNOT_MOVE);
+  }
+
+  @Test
+  public void cancel_firstOfTwoLevels() {
+    var planet = planet(Map.of(BuildingKind.ROBOTICS_FACTORY, 1));
+    construct(planet, BuildingKindDto.ROBOTICS_FACTORY);
+    construct(planet, BuildingKindDto.ROBOTICS_FACTORY);
+    construct(planet, BuildingKindDto.SHIPYARD);
+
+    act(planet, "cancel", 1);
+
+    // What was the third level is the second now, which the shipyard needs.
+    assertThat(shownQueue(planet)).extracting(BuildingQueueEntryDto::sequence, BuildingQueueEntryDto::levelTo)
+        .containsExactly(tuple(2, 2), tuple(3, 1));
+    assertResources(planet, RICH - 800, RICH - 240, RICH - 400);
+    assertRefused(planet, "cancel", 2, BuildingQueueErrorDto.CANNOT_CANCEL);
+  }
+
+  @Test
+  public void finishedEntry_dropsADemolitionOfNothing() {
+    // Enough for the solar plant and the metal mine, but not for the robotics factory.
+    var planet = fixtures.planet(alice, 1, 1, 1, body -> body.setResources(new Resources(135, 45, 0)));
+    construct(planet, BuildingKindDto.SOLAR_PLANT);
+    construct(planet, BuildingKindDto.ROBOTICS_FACTORY);
+    destroy(planet, BuildingKindDto.ROBOTICS_FACTORY);
+    construct(planet, BuildingKindDto.METAL_MINE);
+
+    events.runNext();
+
+    assertThat(body(planet).getBuildingQueue()).containsExactly(Map.entry(4, construction(BuildingKind.METAL_MINE)));
+  }
+
+  @Test
   public void finishedEntry_dropsThoseThatCannotStart() {
     var bob = fixtures.user("bob");
     var planet = fixtures.planet(bob, 1, 1, 1, body -> {
@@ -382,6 +537,28 @@ public class BuildingsIntegrationTest extends IntegrationTest {
     assertThat(body(planet).getResources().getDeuterium()).isEqualTo(190);
   }
 
+  // The page offers a construction exactly when a request for it is accepted.
+  @Test
+  public void page_offersWhatIsAccepted() {
+    var rich = planet(Map.of(BuildingKind.ROBOTICS_FACTORY, 10, BuildingKind.NANITE_FACTORY, 1));
+    assertOffersWhatIsAccepted(rich);
+    construct(rich, BuildingKindDto.METAL_MINE);
+    assertOffersWhatIsAccepted(rich);
+    for (var i = 0; i < 9; i++) {
+      construct(rich, BuildingKindDto.METAL_MINE);
+    }
+    assertOffersWhatIsAccepted(rich);
+
+    assertOffersWhatIsAccepted(fullPlanet());
+    // Enough for a metal mine, but not for a crystal mine.
+    assertOffersWhatIsAccepted(
+        fixtures.planet(alice, 1, 1, 3, body -> body.setResources(new Resources(60, 20, 0))));
+    assertOffersWhatIsAccepted(fixtures.moon(alice, 1, 1, 3, body -> {
+      body.setBuildings(Map.of(BuildingKind.LUNAR_BASE, 1));
+      body.setResources(new Resources(1e7, 1e7, 1e7));
+    }));
+  }
+
   @Test
   public void errors_haveAMessage() {
     var planet = planet(Map.of());
@@ -400,9 +577,18 @@ public class BuildingsIntegrationTest extends IntegrationTest {
     });
   }
 
+  // It has 25 fields.
+  private long mediumPlanet(Map<BuildingKind, Integer> buildings) {
+    return fixtures.planet(alice, 1, 1, 1, body -> {
+      body.setDiameter(5000);
+      body.setBuildings(buildings);
+      body.setResources(new Resources(RICH, RICH, RICH));
+    });
+  }
+
   // A small planet with all of its 16 fields used.
   private long fullPlanet() {
-    return fixtures.planet(alice, 1, 1, 1, body -> {
+    return fixtures.planet(alice, 1, 1, 2, body -> {
       body.setDiameter(4000);
       body.setBuildings(Map.of(BuildingKind.ALLIANCE_DEPOT, 14, BuildingKind.ROBOTICS_FACTORY, 2));
       body.setResources(new Resources(RICH, RICH, RICH));
@@ -432,6 +618,30 @@ public class BuildingsIntegrationTest extends IntegrationTest {
     assertThat(body(bodyId).getBuildingQueue()).isEqualTo(body.getBuildingQueue());
     assertThat(body(bodyId).getResources()).usingRecursiveComparison().isEqualTo(body.getResources());
     assertThat(eventRepository.findAll()).usingRecursiveComparison().isEqualTo(eventsBefore);
+  }
+
+  // The second entry can't take the place of the first.
+  private void assertNextCannotStart(long body, BuildingQueueErrorDto error) {
+    assertThat(shownQueue(body).getFirst())
+        .extracting(BuildingQueueEntryDto::downMovable, BuildingQueueEntryDto::cancelable)
+        .containsExactly(false, false);
+    assertRefused(body, "cancel", 1, error);
+    assertRefused(body, "move-down", 1, error);
+  }
+
+  private void assertOffersWhatIsAccepted(long body) {
+    fixtures.actAs(alice);
+    var offered = buildingsService.getBuildingsAndQueuePair(body).buildings().stream()
+        .filter(BuildingDto::canConstructNow).map(BuildingDto::kind).toList();
+    var accepted = new ArrayList<BuildingKindDto>();
+    for (var kind : BuildingKindDto.values()) {
+      if ("/buildings?body=%d".formatted(body)
+          .equals(request(alice, body, "construct", kind).getResponse().getRedirectedUrl())) {
+        accepted.add(kind);
+        act(body, "cancel", body(body).getBuildingQueue().lastKey());
+      }
+    }
+    assertThat(offered).containsExactlyInAnyOrderElementsOf(accepted);
   }
 
   private MvcTestResult request(long userId, long body, String action, Object argument) {

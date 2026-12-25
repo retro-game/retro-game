@@ -43,6 +43,27 @@ public class SecurityIntegrationTest extends IntegrationTest {
   }
 
   @Test
+  public void queues_someoneElsesBody() {
+    for (var path : List.of("/buildings/construct", "/buildings/destroy", "/shipyard/build",
+        "/technologies/research")) {
+      var kind = path.startsWith("/technologies") ? "ENERGY_TECHNOLOGY" :
+          path.startsWith("/shipyard") ? "SMALL_CARGO" : "METAL_MINE";
+      assertThat(mvc.post().uri(path).param("body", "" + bobPlanet).param("kind", kind).param("count", "1")
+          .with(fixtures.signedIn(alice)).with(csrf()))
+          .as(path)
+          .hasStatus(HttpStatus.FORBIDDEN);
+    }
+    for (var queue : List.of("/buildings/", "/technologies/")) {
+      for (var action : List.of("move-down", "move-up", "cancel")) {
+        assertThat(mvc.post().uri(queue + action).param("body", "" + bobPlanet).param("sequence-number", "1")
+            .with(fixtures.signedIn(alice)).with(csrf()))
+            .as(queue + action)
+            .hasStatus(HttpStatus.FORBIDDEN);
+      }
+    }
+  }
+
+  @Test
   public void page_bodyThatDoesNotExist() {
     assertThat(mvc.get().uri("/overview").param("body", "" + (bobPlanet + 1000)).with(fixtures.signedIn(alice)))
         .hasStatus(HttpStatus.FORBIDDEN);

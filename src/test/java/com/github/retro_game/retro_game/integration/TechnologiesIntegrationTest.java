@@ -23,6 +23,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
@@ -246,6 +247,37 @@ public class TechnologiesIntegrationTest extends IntegrationTest {
   }
 
   @Test
+  public void move_onOnePlanet() {
+    research(home, TechnologyKindDto.ENERGY_TECHNOLOGY);
+    research(home, TechnologyKindDto.COMPUTER_TECHNOLOGY);
+
+    act(home, "move-down", 1);
+    assertQueue(TechnologyKind.COMPUTER_TECHNOLOGY, TechnologyKind.ENERGY_TECHNOLOGY);
+    assertResources(home, RICH, RICH - 400, RICH - 600);
+    assertThat(runningTime(home)).isEqualTo(Duration.ofSeconds(480));
+
+    act(home, "cancel", 1);
+    assertQueue(TechnologyKind.ENERGY_TECHNOLOGY);
+    assertResources(home, RICH, RICH - 800, RICH - 400);
+    assertThat(runningTime(home)).isEqualTo(Duration.ofSeconds(960));
+  }
+
+  @Test
+  public void cancel_firstOfTwoLevels() {
+    research(home, TechnologyKindDto.ENERGY_TECHNOLOGY);
+    research(home, TechnologyKindDto.ENERGY_TECHNOLOGY);
+    research(home, TechnologyKindDto.IMPULSE_DRIVE);
+
+    act(home, "cancel", 1);
+
+    // What was the second level is the first now, which the impulse drive needs.
+    assertThat(shownQueue()).extracting(TechnologyQueueEntryDto::sequence, TechnologyQueueEntryDto::level)
+        .containsExactly(tuple(2, 1), tuple(3, 1));
+    assertResources(home, RICH, RICH - 800, RICH - 400);
+    assertRefused(home, "cancel", 2, TechnologyQueueErrorDto.CANNOT_CANCEL);
+  }
+
+  @Test
   public void cancelAndMove_refused() {
     research(home, TechnologyKindDto.ENERGY_TECHNOLOGY);
     research(home, TechnologyKindDto.IMPULSE_DRIVE);
@@ -264,8 +296,13 @@ public class TechnologiesIntegrationTest extends IntegrationTest {
     act(home, "cancel", 2);
     var poor = planet(3, 1, 0);
     research(poor, TechnologyKindDto.COMPUTER_TECHNOLOGY);
-    assertRefused(home, "cancel", 1, TechnologyQueueErrorDto.NOT_ENOUGH_RESOURCES);
-    assertRefused(home, "move-down", 1, TechnologyQueueErrorDto.NOT_ENOUGH_RESOURCES);
+    assertNextCannotStart(TechnologyQueueErrorDto.NOT_ENOUGH_RESOURCES);
+    act(home, "cancel", 2);
+
+    // The graviton technology costs nothing but needs 300000 energy.
+    var labs = planet(4, 12, 0);
+    research(labs, TechnologyKindDto.GRAVITON_TECHNOLOGY);
+    assertNextCannotStart(TechnologyQueueErrorDto.NOT_ENOUGH_ENERGY);
   }
 
   @Test
@@ -305,6 +342,20 @@ public class TechnologiesIntegrationTest extends IntegrationTest {
     assertThat(Duration.between(finishedAt.toInstant(), event().getAt().toInstant()))
         .isEqualTo(Duration.ofSeconds(1920));
     assertResources(home, RICH, RICH - 2400, RICH - 1200);
+  }
+
+  @Test
+  public void finishedEntry_dropsThoseWithoutTheirLab() {
+    research(home, TechnologyKindDto.ENERGY_TECHNOLOGY);
+    research(colony, TechnologyKindDto.ESPIONAGE_TECHNOLOGY);
+    research(colony, TechnologyKindDto.COMPUTER_TECHNOLOGY);
+    // The espionage technology needs level 3.
+    setLab(colony, 2);
+
+    events.runNext();
+
+    assertQueue(TechnologyKind.COMPUTER_TECHNOLOGY);
+    assertResources(colony, RICH, RICH - 400, RICH - 600);
   }
 
   @Test
@@ -358,6 +409,26 @@ public class TechnologiesIntegrationTest extends IntegrationTest {
     assertThat(bodyRepository.findAllById(List.of(colony, moon))).isEmpty();
   }
 
+  // Behind a running entry a request is also accepted without the lab, which the page doesn't offer.
+  @Test
+  public void page_offersWhatIsAccepted() {
+    var labs = planet(4, 12, RICH);
+    assertOffersWhatIsAccepted(home);
+    assertOffersWhatIsAccepted(labs);
+    // Enough for the energy technology, but not for the computer technology.
+    assertOffersWhatIsAccepted(fixtures.planet(alice, 1, 1, 5, body -> {
+      body.setBuildings(Map.of(BuildingKind.RESEARCH_LAB, 1));
+      body.setResources(new Resources(0, 800, 400));
+    }));
+
+    research(home, TechnologyKindDto.ENERGY_TECHNOLOGY);
+    assertOffersWhatIsAccepted(labs);
+    for (var i = 0; i < 9; i++) {
+      research(home, TechnologyKindDto.ENERGY_TECHNOLOGY);
+    }
+    assertOffersWhatIsAccepted(labs);
+  }
+
   @Test
   public void errors_haveAMessage() {
     for (var error : TechnologyQueueErrorDto.values()) {
@@ -399,6 +470,30 @@ public class TechnologiesIntegrationTest extends IntegrationTest {
     assertThat(user().getTechnologyQueue()).isEqualTo(queue);
     assertThat(body(bodyId).getResources()).usingRecursiveComparison().isEqualTo(resources);
     assertThat(eventRepository.findAll()).usingRecursiveComparison().isEqualTo(eventsBefore);
+  }
+
+  // The second entry can't take the place of the first.
+  private void assertNextCannotStart(TechnologyQueueErrorDto error) {
+    assertThat(shownQueue().getFirst())
+        .extracting(TechnologyQueueEntryDto::downMovable, TechnologyQueueEntryDto::cancelable)
+        .containsExactly(false, false);
+    assertRefused(home, "cancel", 1, error);
+    assertRefused(home, "move-down", 1, error);
+  }
+
+  private void assertOffersWhatIsAccepted(long body) {
+    fixtures.actAs(alice);
+    var offered = technologyService.getTechnologiesAndQueuePair(body).technologies().stream()
+        .filter(TechnologyDto::canResearchNow).map(TechnologyDto::kind).toList();
+    var accepted = new ArrayList<TechnologyKindDto>();
+    for (var kind : TechnologyKindDto.values()) {
+      if ("/technologies?body=%d".formatted(body)
+          .equals(request(body, "research", kind).getResponse().getRedirectedUrl())) {
+        accepted.add(kind);
+        act(body, "cancel", user().getTechnologyQueue().lastKey());
+      }
+    }
+    assertThat(offered).containsExactlyInAnyOrderElementsOf(accepted);
   }
 
   private MvcTestResult request(long body, String action, Object argument) {
