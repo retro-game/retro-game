@@ -674,7 +674,14 @@ public class BuildingsServiceImpl implements BuildingsServiceInternal {
 
     var bodyId = event.getParam();
 
-    eventRepository.delete(event);
+    // Cancelling or moving the running entry may have deleted or moved the event.
+    var storedEvent = eventRepository.findUnchanged(event);
+    if (storedEvent.isEmpty()) {
+      logger.info("Handling building queue skipped, the event has changed: eventId={} bodyId={}", event.getId(),
+          bodyId);
+      return;
+    }
+    eventRepository.delete(storedEvent.get());
 
     var bodyOptional = bodyRepository.findById(bodyId);
     if (bodyOptional.isEmpty()) {

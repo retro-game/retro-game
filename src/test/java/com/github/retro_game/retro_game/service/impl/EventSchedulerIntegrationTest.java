@@ -1,5 +1,7 @@
 package com.github.retro_game.retro_game.service.impl;
 
+import com.github.retro_game.retro_game.dto.BuildingKindDto;
+import com.github.retro_game.retro_game.dto.TechnologyKindDto;
 import com.github.retro_game.retro_game.entity.BuildingKind;
 import com.github.retro_game.retro_game.entity.BuildingQueueAction;
 import com.github.retro_game.retro_game.entity.BuildingQueueEntry;
@@ -103,6 +105,56 @@ class EventSchedulerIntegrationTest extends IntegrationTest {
         .containsExactly(tuple(EventKind.TECHNOLOGY_QUEUE, userId));
   }
 
+  // Cancelling the running entry moves the event to the end of the next one.
+  @Test
+  void buildingEvent_movedSinceRead_isIgnored() {
+    var planetId = richPlanet(fixtures.user("alice"));
+    buildingsService.construct(planetId, BuildingKindDto.METAL_MINE);
+    buildingsService.construct(planetId, BuildingKindDto.CRYSTAL_MINE);
+    var staleEvent = onlyEvent();
+    buildingsService.cancel(planetId, 1);
+
+    assertBuildingEventIsIgnored(planetId, staleEvent);
+  }
+
+  // Cancelling the only entry deletes the event, and a new entry gets its own.
+  @Test
+  void buildingEvent_replacedSinceRead_isIgnored() {
+    var planetId = richPlanet(fixtures.user("alice"));
+    buildingsService.construct(planetId, BuildingKindDto.METAL_MINE);
+    var staleEvent = onlyEvent();
+    buildingsService.cancel(planetId, 1);
+    buildingsService.construct(planetId, BuildingKindDto.CRYSTAL_MINE);
+
+    assertBuildingEventIsIgnored(planetId, staleEvent);
+  }
+
+  @Test
+  void technologyEvent_movedSinceRead_isIgnored() {
+    var userId = fixtures.user("alice");
+    var planetId = richPlanet(userId);
+    fixtures.actAs(userId);
+    technologyService.research(planetId, TechnologyKindDto.ENERGY_TECHNOLOGY);
+    technologyService.research(planetId, TechnologyKindDto.COMPUTER_TECHNOLOGY);
+    var staleEvent = onlyEvent();
+    technologyService.cancel(planetId, 1);
+
+    assertTechnologyEventIsIgnored(userId, staleEvent);
+  }
+
+  @Test
+  void technologyEvent_replacedSinceRead_isIgnored() {
+    var userId = fixtures.user("alice");
+    var planetId = richPlanet(userId);
+    fixtures.actAs(userId);
+    technologyService.research(planetId, TechnologyKindDto.ENERGY_TECHNOLOGY);
+    var staleEvent = onlyEvent();
+    technologyService.cancel(planetId, 1);
+    technologyService.research(planetId, TechnologyKindDto.COMPUTER_TECHNOLOGY);
+
+    assertTechnologyEventIsIgnored(userId, staleEvent);
+  }
+
   // A recall deletes the arrival event and schedules the return.
   @Test
   void flightEvent_deletedSinceRead_isIgnored() {
@@ -177,6 +229,44 @@ class EventSchedulerIntegrationTest extends IntegrationTest {
 
   private static Date inSeconds(long seconds) {
     return Date.from(Fixtures.now().toInstant().plusSeconds(seconds));
+  }
+
+  // The crystal mine is the only entry left, and it stays unfinished.
+  private void assertBuildingEventIsIgnored(long planetId, Event staleEvent) {
+    var event = onlyEvent();
+
+    buildingsService.handle(staleEvent);
+
+    var planet = bodyRepository.findById(planetId).orElseThrow();
+    assertThat(planet.getBuildingLevel(BuildingKind.CRYSTAL_MINE)).isZero();
+    assertThat(planet.getBuildingQueue().values()).extracting(BuildingQueueEntry::kind)
+        .containsExactly(BuildingKind.CRYSTAL_MINE);
+    assertThat(onlyEvent()).usingRecursiveComparison().isEqualTo(event);
+  }
+
+  // The computer technology is the only entry left, and it stays unfinished.
+  private void assertTechnologyEventIsIgnored(long userId, Event staleEvent) {
+    var event = onlyEvent();
+
+    technologyService.handle(staleEvent);
+
+    var user = userRepository.findById(userId).orElseThrow();
+    assertThat(user.getTechnologyLevel(TechnologyKind.COMPUTER_TECHNOLOGY)).isZero();
+    assertThat(user.getTechnologyQueue().values()).extracting(TechnologyQueueEntry::kind)
+        .containsExactly(TechnologyKind.COMPUTER_TECHNOLOGY);
+    assertThat(onlyEvent()).usingRecursiveComparison().isEqualTo(event);
+  }
+
+  private Event onlyEvent() {
+    assertThat(eventRepository.count()).isEqualTo(1);
+    return eventRepository.findAll().getFirst();
+  }
+
+  private long richPlanet(long userId) {
+    return fixtures.planet(userId, 1, 1, 1, body -> {
+      body.setBuildings(Map.of(BuildingKind.RESEARCH_LAB, 1));
+      body.setResources(new Resources(1e6, 1e6, 1e6));
+    });
   }
 
   private Event storedEvent(Date at, EventKind kind, long param) {

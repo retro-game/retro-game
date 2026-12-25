@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 public interface EventRepository extends JpaRepository<Event, Long> {
@@ -16,4 +17,12 @@ public interface EventRepository extends JpaRepository<Event, Long> {
   Optional<Event> findFirstByKindAndParam(EventKind kind, long param);
 
   Optional<Event> findFirstByOrderByAtAscIdAsc();
+
+  // The scheduler reads an event before its handler's transaction begins. Returns the stored event, unless a request
+  // has deleted or changed it since then.
+  default Optional<Event> findUnchanged(Event event) {
+    return findById(event.getId())
+        .filter(stored -> stored.getAt().getTime() == event.getAt().getTime() &&
+            Objects.equals(stored.getParam(), event.getParam()));
+  }
 }

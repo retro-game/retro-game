@@ -541,7 +541,14 @@ public class TechnologyServiceImpl implements TechnologyServiceInternal {
 
     Date at = event.getAt();
 
-    eventRepository.delete(event);
+    // Cancelling or moving the running entry may have deleted or moved the event.
+    var storedEvent = eventRepository.findUnchanged(event);
+    if (storedEvent.isEmpty()) {
+      logger.info("Handling technology queue skipped, the event has changed: eventId={} userId={}", event.getId(),
+          userId);
+      return;
+    }
+    eventRepository.delete(storedEvent.get());
 
     var userOptional = userRepository.findById(userId);
     if (userOptional.isEmpty()) {
