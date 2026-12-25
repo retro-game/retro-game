@@ -179,6 +179,40 @@ public class BuildingsIntegrationTest extends IntegrationTest {
   }
 
   @Test
+  public void fields_waitingDemolitionNeedsNone() {
+    var planet = fullPlanet();
+    destroy(planet, BuildingKindDto.ROBOTICS_FACTORY);
+    destroy(planet, BuildingKindDto.ROBOTICS_FACTORY);
+    assertThat(shownQueue(planet)).extracting(BuildingQueueEntryDto::cancelable).containsExactly(true, true);
+
+    act(planet, "cancel", 1);
+
+    assertQueue(planet, BuildingKind.ROBOTICS_FACTORY);
+  }
+
+  @Test
+  public void fields_waitingDemolitionFreesOne() {
+    var planet = fullPlanet();
+    destroy(planet, BuildingKindDto.ROBOTICS_FACTORY);
+    destroy(planet, BuildingKindDto.ROBOTICS_FACTORY);
+    construct(planet, BuildingKindDto.METAL_MINE);
+    construct(planet, BuildingKindDto.CRYSTAL_MINE);
+
+    // One demolition makes room for one mine.
+    assertRefused(planet, "cancel", 1, BuildingQueueErrorDto.CANNOT_CANCEL);
+    act(planet, "cancel", 4);
+    act(planet, "cancel", 1);
+    assertRefused(planet, "cancel", 2, BuildingQueueErrorDto.CANNOT_CANCEL);
+
+    events.runNext();
+    events.runNext();
+
+    assertThat(body(planet).getBuildings()).containsAllEntriesOf(Map.of(BuildingKind.ROBOTICS_FACTORY, 1,
+        BuildingKind.METAL_MINE, 1));
+    assertIdle(planet);
+  }
+
+  @Test
   public void destroy_costsTheLevelBelow() {
     var planet = planet(Map.of(BuildingKind.ROBOTICS_FACTORY, 2));
 
@@ -321,6 +355,15 @@ public class BuildingsIntegrationTest extends IntegrationTest {
   private long planet(Map<BuildingKind, Integer> buildings) {
     return fixtures.planet(alice, 1, 1, 1, body -> {
       body.setBuildings(buildings);
+      body.setResources(new Resources(RICH, RICH, RICH));
+    });
+  }
+
+  // A small planet with all of its 16 fields used.
+  private long fullPlanet() {
+    return fixtures.planet(alice, 1, 1, 1, body -> {
+      body.setDiameter(4000);
+      body.setBuildings(Map.of(BuildingKind.ALLIANCE_DEPOT, 14, BuildingKind.ROBOTICS_FACTORY, 2));
       body.setResources(new Resources(RICH, RICH, RICH));
     });
   }

@@ -892,16 +892,21 @@ public class BuildingsServiceImpl implements BuildingsServiceInternal {
     var level = state.buildings.getOrDefault(firstKind, 0);
 
     while (it.hasNext()) {
-      // Check whether there is enough fields to construct the building. This must be checked, because we may remove
-      // construction of a terraformer or lunar base, or remove destruction of a building.
-      if (usedFields >= maxFields) {
-        return false;
-      }
-      usedFields++;
-
       var current = it.next();
       var currentAction = current.action();
       var currentKind = current.kind();
+
+      if (currentAction == BuildingQueueAction.CONSTRUCT) {
+        // Check whether there is enough fields to construct the building. This must be checked, because we may remove
+        // construction of a terraformer or lunar base, or remove destruction of a building.
+        if (usedFields >= maxFields) {
+          return false;
+        }
+        usedFields++;
+      } else {
+        assert currentAction == BuildingQueueAction.DESTROY;
+        usedFields--;
+      }
 
       // Increase the max fields.
       // Terraformer and lunar base cannot be destroyed once built.
