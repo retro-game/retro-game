@@ -670,6 +670,22 @@ public class TechnologyServiceImpl implements TechnologyServiceInternal {
     user.setTechnologyQueue(queue);
   }
 
+  @Override
+  @Transactional(isolation = Isolation.REPEATABLE_READ)
+  public void deleteWaitingEntries(Body body) {
+    var user = body.getUser();
+    var queue = user.getTechnologyQueue();
+    if (queue.isEmpty()) {
+      return;
+    }
+
+    var waiting = queue.tailMap(queue.firstKey() + 1);
+    if (waiting.values().removeIf(entry -> entry.bodyId() == body.getId())) {
+      logger.info("Deleting waiting entries in technology queue: userId={} bodyId={}", user.getId(), body.getId());
+      user.setTechnologyQueue(queue);
+    }
+  }
+
   private Map<Long, int[]> getEffectiveLevelTables(User user, Collection<Long> bodiesIds) {
     var irnLevel = user.getTechnologyLevel(TechnologyKind.INTERGALACTIC_RESEARCH_NETWORK);
 

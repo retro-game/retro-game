@@ -1,5 +1,6 @@
 package com.github.retro_game.retro_game.integration;
 
+import com.github.retro_game.retro_game.dto.BodySettingsErrorDto;
 import com.github.retro_game.retro_game.dto.TechnologyKindDto;
 import com.github.retro_game.retro_game.dto.TechnologyQueueEntryDto;
 import com.github.retro_game.retro_game.dto.TechnologyQueueErrorDto;
@@ -295,6 +296,39 @@ public class TechnologiesIntegrationTest extends IntegrationTest {
     assertThat(body(reactor).getResources().getMetal()).isCloseTo(2352 * researchHours + 2571, within(0.01));
   }
 
+  // The page offers no research on a moon, but a request for it is accepted.
+  @Test
+  public void destroyedMoon_losesItsEntries() {
+    var moon = fixtures.moon(alice, 1, 1, 2);
+    research(home, TechnologyKindDto.ENERGY_TECHNOLOGY);
+    research(moon, TechnologyKindDto.COMPUTER_TECHNOLOGY);
+    research(colony, TechnologyKindDto.COMPUTER_TECHNOLOGY);
+    var event = event();
+
+    fixtures.inTransaction(() -> bodyServiceInternal.destroyMoon(body(moon)));
+
+    assertThat(user().getTechnologyQueue()).containsExactly(
+        Map.entry(1, new TechnologyQueueEntry(TechnologyKind.ENERGY_TECHNOLOGY, home)),
+        Map.entry(3, new TechnologyQueueEntry(TechnologyKind.COMPUTER_TECHNOLOGY, colony)));
+    assertThat(event()).usingRecursiveComparison().isEqualTo(event);
+    assertThat(mvc.get().uri("/technologies").param("body", "" + home).with(fixtures.signedIn(alice))).hasStatusOk();
+  }
+
+  @Test
+  public void abandonPlanet_refusedForAnEntryOnItsMoon() {
+    var moon = fixtures.moon(alice, 1, 1, 2);
+    research(home, TechnologyKindDto.ENERGY_TECHNOLOGY);
+    research(moon, TechnologyKindDto.COMPUTER_TECHNOLOGY);
+
+    assertThat(abandon(colony)).hasRedirectedUrl(
+        "/body-settings/abandon?body=" + colony + "&error=" + BodySettingsErrorDto.TECHNOLOGY_QUEUE_ENTRY_EXISTS);
+    assertThat(bodyRepository.findAllById(List.of(colony, moon))).hasSize(2);
+
+    act(home, "cancel", 2);
+    assertThat(abandon(colony)).hasRedirectedUrl("/overview?body=" + home);
+    assertThat(bodyRepository.findAllById(List.of(colony, moon))).isEmpty();
+  }
+
   @Test
   public void errors_haveAMessage() {
     for (var error : TechnologyQueueErrorDto.values()) {
@@ -341,6 +375,11 @@ public class TechnologiesIntegrationTest extends IntegrationTest {
   private MvcTestResult request(long body, String action, Object argument) {
     return mvc.post().uri("/technologies/" + action).param("body", "" + body)
         .param(argument instanceof TechnologyKindDto ? "kind" : "sequence-number", "" + argument)
+        .with(fixtures.signedIn(alice)).with(csrf()).exchange();
+  }
+
+  private MvcTestResult abandon(long planet) {
+    return mvc.post().uri("/body-settings/abandon").param("body", "" + planet).param("password", Fixtures.PASSWORD)
         .with(fixtures.signedIn(alice)).with(csrf()).exchange();
   }
 

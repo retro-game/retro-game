@@ -65,6 +65,7 @@ class BodyServiceImpl implements BodyServiceInternal {
   private BuildingsServiceInternal buildingsServiceInternal;
   private FlightServiceInternal flightServiceInternal;
   private ShipyardServiceInternal shipyardServiceInternal;
+  private TechnologyServiceInternal technologyServiceInternal;
   private UserServiceInternal userServiceInternal;
 
   public BodyServiceImpl(PlatformTransactionManager platformTransactionManager,
@@ -130,6 +131,11 @@ class BodyServiceImpl implements BodyServiceInternal {
   @Autowired
   public void setShipyardServiceInternal(ShipyardServiceInternal shipyardServiceInternal) {
     this.shipyardServiceInternal = shipyardServiceInternal;
+  }
+
+  @Autowired
+  public void setTechnologyServiceInternal(TechnologyServiceInternal technologyServiceInternal) {
+    this.technologyServiceInternal = technologyServiceInternal;
   }
 
   @Autowired
@@ -841,18 +847,18 @@ class BodyServiceImpl implements BodyServiceInternal {
       throw new CannotDeleteLastPlanetException();
     }
 
-    boolean techQueueEntryExists = user.getTechnologyQueue().values().stream()
-        .anyMatch(e -> e.bodyId() == bodyId);
-    if (techQueueEntryExists) {
-      throw new TechnologyQueueEntryExistsException();
-    }
-
     Coordinates moonCoords = new Coordinates(body.getCoordinates().getGalaxy(), body.getCoordinates().getSystem(),
         body.getCoordinates().getPosition(), CoordinatesKind.MOON);
     Optional<Body> moon = bodyRepository.findByCoordinates(moonCoords);
 
     List<Body> bodies = new ArrayList<>(Collections.singletonList(body));
     moon.ifPresent(bodies::add);
+
+    boolean techQueueEntryExists = user.getTechnologyQueue().values().stream()
+        .anyMatch(e -> bodies.stream().anyMatch(b -> b.getId() == e.bodyId()));
+    if (techQueueEntryExists) {
+      throw new TechnologyQueueEntryExistsException();
+    }
 
     if (flightServiceInternal.existsByStartOrTargetIn(bodies)) {
       throw new FlightsExistException();
@@ -878,6 +884,7 @@ class BodyServiceImpl implements BodyServiceInternal {
     cacheObserver.notifyBodyDeleted(body.getUser().getId(), body.getId());
 
     buildingsServiceInternal.deleteBuildingsAndQueue(body);
+    technologyServiceInternal.deleteWaitingEntries(body);
     bodyRepository.delete(body);
   }
 }
