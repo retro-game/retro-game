@@ -1,6 +1,7 @@
 package com.github.retro_game.retro_game.integration;
 
 import com.github.retro_game.retro_game.dto.BodySettingsErrorDto;
+import com.github.retro_game.retro_game.dto.TechnologyDto;
 import com.github.retro_game.retro_game.dto.TechnologyKindDto;
 import com.github.retro_game.retro_game.dto.TechnologyQueueEntryDto;
 import com.github.retro_game.retro_game.dto.TechnologyQueueErrorDto;
@@ -133,6 +134,34 @@ public class TechnologiesIntegrationTest extends IntegrationTest {
     // This one needs a lab of level 3, so home's doesn't join: 3.6 * 1200 / (1 + 3) / 1.2.
     research(colony, TechnologyKindDto.ESPIONAGE_TECHNOLOGY);
     assertThat(runningTime(colony)).isEqualTo(Duration.ofSeconds(900));
+  }
+
+  // The entries behind a network, and what would be added behind it, already count on it.
+  @Test
+  public void queuedResearchNetwork_countsOnThePage() {
+    setLab(home, 10);
+    setLab(colony, 10);
+    fixtures.inTransaction(() -> {
+      user().setTechnologyLevel(TechnologyKind.COMPUTER_TECHNOLOGY, 8);
+      user().setTechnologyLevel(TechnologyKind.HYPERSPACE_TECHNOLOGY, 8);
+    });
+
+    research(home, TechnologyKindDto.INTERGALACTIC_RESEARCH_NETWORK);
+    fixtures.actAs(alice);
+    // 3.6 * 800 / (1 + 10 + 10) / 1.2
+    assertThat(technologyService.getTechnologiesAndQueuePair(home).technologies())
+        .filteredOn(technology -> technology.kind() == TechnologyKindDto.ENERGY_TECHNOLOGY)
+        .extracting(TechnologyDto::effectiveLabLevel, TechnologyDto::researchTime)
+        .containsExactly(tuple(20, 114L));
+
+    research(home, TechnologyKindDto.ENERGY_TECHNOLOGY);
+    var queue = shownQueue();
+    assertThat(queue).extracting(TechnologyQueueEntryDto::effectiveLabLevel).containsExactly(10, 20);
+    var networkAt = events.runNext();
+    var energyAt = events.runNext();
+    assertThat(Duration.between(networkAt.toInstant(), energyAt.toInstant())).isEqualTo(Duration.ofSeconds(114));
+    assertThat(queue).extracting(entry -> entry.finishAt().toInstant())
+        .containsExactly(networkAt.toInstant(), energyAt.toInstant());
   }
 
   @Test

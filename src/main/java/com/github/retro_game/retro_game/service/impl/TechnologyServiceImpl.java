@@ -21,6 +21,7 @@ import org.springframework.util.Assert;
 
 import java.time.Instant;
 import java.util.*;
+import java.util.function.IntFunction;
 import java.util.stream.Collectors;
 
 @Service
@@ -69,14 +70,17 @@ public class TechnologyServiceImpl implements TechnologyServiceInternal {
     var production = bodyServiceInternal.getProduction(body);
     var user = body.getUser();
     var state = user.getTechnologies();
-    var effectiveLevelTables = getEffectiveLevelTables(user, user.getBodies().keySet());
+    // The queue may raise the network, so the tables are kept by its level.
+    var tablesByIrnLevel = new HashMap<Integer, Map<Long, int[]>>();
+    IntFunction<Map<Long, int[]>> effectiveLevelTables = irnLevel -> tablesByIrnLevel.computeIfAbsent(irnLevel,
+        level -> getEffectiveLevelTables(user, level, user.getBodies().keySet()));
     var queue = getQueueAndUpdateState(state, user, effectiveLevelTables);
     var technologies = getTechnologies(state, body, production, effectiveLevelTables, queue.size());
     return new TechnologiesAndQueuePairDto(technologies, queue);
   }
 
   private List<TechnologyQueueEntryDto> getQueueAndUpdateState(EnumMap<TechnologyKind, Integer> state, User user,
-                                                               Map<Long, int[]> effectiveLevelTables) {
+                                                               IntFunction<Map<Long, int[]>> effectiveLevelTables) {
     var queue = user.getTechnologyQueue();
     var ret = new ArrayList<TechnologyQueueEntryDto>(queue.size());
 
@@ -102,8 +106,8 @@ public class TechnologyServiceImpl implements TechnologyServiceInternal {
       var curEnergy = ItemCostUtils.getRequiredEnergy(curKind, curLevelTo);
 
       var requiredLabLevel = Item.get(curKind).getBuildingsRequirements().getOrDefault(BuildingKind.RESEARCH_LAB, 0);
-      var effectiveLabLevel = effectiveLevelTables.get(curBodyId)[requiredLabLevel];
-      var irnLevel = user.getTechnologyLevel(TechnologyKind.INTERGALACTIC_RESEARCH_NETWORK);
+      var irnLevel = state.getOrDefault(TechnologyKind.INTERGALACTIC_RESEARCH_NETWORK, 0);
+      var effectiveLabLevel = effectiveLevelTables.apply(irnLevel).get(curBodyId)[requiredLabLevel];
 
       if (first) {
         var event = eventRepository.findFirstByKindAndParam(EventKind.TECHNOLOGY_QUEUE, user.getId());
@@ -170,11 +174,11 @@ public class TechnologyServiceImpl implements TechnologyServiceInternal {
   }
 
   private List<TechnologyDto> getTechnologies(EnumMap<TechnologyKind, Integer> state, Body body,
-                                              ProductionDto production, Map<Long, int[]> effectiveLevelTables,
-                                              int queueSize) {
+                                              ProductionDto production,
+                                              IntFunction<Map<Long, int[]>> effectiveLevelTables, int queueSize) {
     var user = body.getUser();
-    var effectiveLevelTable = effectiveLevelTables.get(body.getId());
-    var irnLevel = user.getTechnologyLevel(TechnologyKind.INTERGALACTIC_RESEARCH_NETWORK);
+    var irnLevel = state.getOrDefault(TechnologyKind.INTERGALACTIC_RESEARCH_NETWORK, 0);
+    var effectiveLevelTable = effectiveLevelTables.apply(irnLevel).get(body.getId());
 
     var technologies = new ArrayList<TechnologyDto>(TechnologyKindDto.values().length);
     for (var entry : TechnologyItem.getAll().entrySet()) {
@@ -688,7 +692,10 @@ public class TechnologyServiceImpl implements TechnologyServiceInternal {
 
   private Map<Long, int[]> getEffectiveLevelTables(User user, Collection<Long> bodiesIds) {
     var irnLevel = user.getTechnologyLevel(TechnologyKind.INTERGALACTIC_RESEARCH_NETWORK);
+    return getEffectiveLevelTables(user, irnLevel, bodiesIds);
+  }
 
+  private Map<Long, int[]> getEffectiveLevelTables(User user, int irnLevel, Collection<Long> bodiesIds) {
     var bodies = user.getBodies();
     var labs = bodies.entrySet().stream()
         .map(entry -> Tuple.of(entry.getKey(), entry.getValue().getBuildingLevel(BuildingKind.RESEARCH_LAB)))
