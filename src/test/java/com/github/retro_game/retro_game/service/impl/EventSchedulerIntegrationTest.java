@@ -31,6 +31,7 @@ import java.util.TreeMap;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
+import static org.assertj.core.api.Assertions.within;
 import static org.awaitility.Awaitility.await;
 
 // Events whose rows are gone or have changed. A handler is called with an event that is not due,
@@ -40,6 +41,8 @@ class EventSchedulerIntegrationTest extends IntegrationTest {
 
   @Autowired
   private EventScheduler eventScheduler;
+  @Autowired
+  private BodyServiceInternal bodyService;
   @Autowired
   private BuildingsServiceInternal buildingsService;
   @Autowired
@@ -227,6 +230,33 @@ class EventSchedulerIntegrationTest extends IntegrationTest {
             .containsExactly(tuple(returnAt.toInstant(), flightId)));
   }
 
+  // The research must not take the planet past the mine, which is finished five hours later.
+  @Test
+  void schedulerThread_catchesUpInOrder() {
+    var userId = fixtures.user("alice");
+    var from = inSeconds(-36000);
+    var planetId = overdueResearchAndMine(userId, from, 400);
+
+    assertThat(userRepository.findById(userId).orElseThrow().getTechnologies()).containsAllEntriesOf(
+        Map.of(TechnologyKind.ENERGY_TECHNOLOGY, 1, TechnologyKind.COMPUTER_TECHNOLOGY, 1));
+    fixtures.inTransaction(() -> bodyService.updateResourcesAndShipyard(bodyRepository.findById(planetId).orElseThrow(),
+        Date.from(from.toInstant().plusSeconds(36000))));
+    // 20 an hour, and 53 with the mine.
+    assertThat(bodyRepository.findById(planetId).orElseThrow().getResources().getMetal())
+        .isCloseTo(5 * 20 + 5 * 53, within(0.01));
+  }
+
+  // The planet has the missing crystal by now, but it didn't when the first research was finished.
+  @Test
+  void schedulerThread_dropsAResearchThatWasNotAffordable() {
+    var userId = fixtures.user("alice");
+    overdueResearchAndMine(userId, inSeconds(-36000), 395);
+
+    var user = userRepository.findById(userId).orElseThrow();
+    assertThat(user.getTechnologyLevel(TechnologyKind.COMPUTER_TECHNOLOGY)).isZero();
+    assertThat(user.getTechnologyQueue()).isEmpty();
+  }
+
   private static Date inSeconds(long seconds) {
     return Date.from(Fixtures.now().toInstant().plusSeconds(seconds));
   }
@@ -267,6 +297,28 @@ class EventSchedulerIntegrationTest extends IntegrationTest {
       body.setBuildings(Map.of(BuildingKind.RESEARCH_LAB, 1));
       body.setResources(new Resources(1e6, 1e6, 1e6));
     });
+  }
+
+  // An energy technology finished at the time, with a computer technology behind it, and a metal mine five hours later.
+  // Returns the planet when the scheduler thread has caught up.
+  private long overdueResearchAndMine(long userId, Date at, double crystal) {
+    var planetId = fixtures.planet(userId, 1, 1, 1, body -> {
+      body.setUpdatedAt(at);
+      body.setBuildings(Map.of(BuildingKind.RESEARCH_LAB, 1, BuildingKind.SOLAR_PLANT, 1));
+      body.setResources(new Resources(0, crystal, 600));
+      body.setBuildingQueue(new TreeMap<>(Map.of(
+          1, new BuildingQueueEntry(BuildingKind.METAL_MINE, BuildingQueueAction.CONSTRUCT))));
+    });
+    fixtures.inTransaction(() -> {
+      userRepository.findById(userId).orElseThrow().setTechnologyQueue(new TreeMap<>(Map.of(
+          1, new TechnologyQueueEntry(TechnologyKind.ENERGY_TECHNOLOGY, planetId),
+          2, new TechnologyQueueEntry(TechnologyKind.COMPUTER_TECHNOLOGY, planetId))));
+      eventScheduler.schedule(new Event(0, at, EventKind.TECHNOLOGY_QUEUE, userId));
+      eventScheduler.schedule(new Event(0, Date.from(at.toInstant().plusSeconds(18000)), EventKind.BUILDING_QUEUE,
+          planetId));
+    });
+    await().atMost(Duration.ofSeconds(5)).untilAsserted(() -> assertThat(eventRepository.count()).isZero());
+    return planetId;
   }
 
   private Event storedEvent(Date at, EventKind kind, long param) {

@@ -617,7 +617,7 @@ public class TechnologyServiceImpl implements TechnologyServiceInternal {
 
       var level = user.getTechnologyLevel(entry.kind()) + 1;
 
-      var body = bodyServiceInternal.getUpdated(entry.bodyId());
+      var body = user.getBodies().get(entry.bodyId());
 
       var cost = ItemCostUtils.getCost(entry.kind(), level);
       if (!body.getResources().greaterOrEqual(cost)) {
