@@ -146,6 +146,11 @@ public class TechnologyServiceImpl implements TechnologyServiceInternal {
             downMovable = cancelable = false;
           }
         }
+
+        // The lab may have been destroyed since the entry was queued.
+        if (!ItemRequirementsUtils.meetsRequirements(Item.get(nextKind), nextBody)) {
+          downMovable = cancelable = false;
+        }
       }
 
       var entry =
@@ -369,6 +374,13 @@ public class TechnologyServiceImpl implements TechnologyServiceInternal {
         }
       }
 
+      var item = Item.get(secondKind);
+      if (!ItemRequirementsUtils.meetsRequirements(item, secondBody)) {
+        logger.info("Moving down entry in technology queue failed, requirements not met: userId={} sequenceNumber={}",
+            userId, sequenceNumber);
+        throw new RequirementsNotMetException();
+      }
+
       Optional<Event> eventOptional = eventRepository.findFirstByKindAndParam(EventKind.TECHNOLOGY_QUEUE, userId);
       if (!eventOptional.isPresent()) {
         logger.error(
@@ -378,7 +390,6 @@ public class TechnologyServiceImpl implements TechnologyServiceInternal {
       }
       Event event = eventOptional.get();
 
-      var item = Item.get(secondKind);
       int requiredLabLevel = item.getBuildingsRequirements().getOrDefault(BuildingKind.RESEARCH_LAB, 0);
       int[] table =
           getEffectiveLevelTables(user, Collections.singletonList(secondBody.getId())).get(secondBody.getId());
@@ -517,6 +528,12 @@ public class TechnologyServiceImpl implements TechnologyServiceInternal {
         }
 
         var item = Item.get(kind);
+        if (!ItemRequirementsUtils.meetsRequirements(item, nextBody)) {
+          logger.info("Cancelling entry in technology queue failed, requirements not met: userId={} sequenceNumber={}",
+              userId, sequenceNumber);
+          throw new RequirementsNotMetException();
+        }
+
         int requiredLabLevel = item.getBuildingsRequirements().getOrDefault(BuildingKind.RESEARCH_LAB, 0);
         int[] table = getEffectiveLevelTables(user, Collections.singletonList(nextBody.getId())).get(nextBody.getId());
         int effectiveLabLevel = table[requiredLabLevel];

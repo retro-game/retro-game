@@ -234,6 +234,27 @@ public class TechnologiesIntegrationTest extends IntegrationTest {
   }
 
   @Test
+  public void cancelAndMove_nextLabTooSmall() {
+    research(home, TechnologyKindDto.ENERGY_TECHNOLOGY);
+    research(colony, TechnologyKindDto.ESPIONAGE_TECHNOLOGY);
+    // The espionage technology needs level 3.
+    setLab(colony, 2);
+
+    assertThat(shownQueue())
+        .extracting(TechnologyQueueEntryDto::upMovable, TechnologyQueueEntryDto::downMovable,
+            TechnologyQueueEntryDto::cancelable)
+        .containsExactly(tuple(false, false, false), tuple(false, false, true));
+    assertRefused(home, "cancel", 1, TechnologyQueueErrorDto.REQUIREMENTS_NOT_MET);
+    assertRefused(home, "move-down", 1, TechnologyQueueErrorDto.REQUIREMENTS_NOT_MET);
+    assertRefused(home, "move-up", 2, TechnologyQueueErrorDto.REQUIREMENTS_NOT_MET);
+    assertResources(colony, RICH, RICH, RICH);
+
+    setLab(colony, 3);
+    act(home, "cancel", 1);
+    assertQueue(TechnologyKind.ESPIONAGE_TECHNOLOGY);
+  }
+
+  @Test
   public void finishedEntry_dropsThoseThatCannotStart() {
     var poor = planet(3, 12, 0);
     research(home, TechnologyKindDto.ENERGY_TECHNOLOGY);
@@ -266,6 +287,10 @@ public class TechnologiesIntegrationTest extends IntegrationTest {
       body.setBuildings(Map.of(BuildingKind.RESEARCH_LAB, labLevel));
       body.setResources(new Resources(resources, resources, resources));
     });
+  }
+
+  private void setLab(long body, int level) {
+    fixtures.inTransaction(() -> body(body).setBuildingLevel(BuildingKind.RESEARCH_LAB, level));
   }
 
   private void research(long body, TechnologyKindDto kind) {
