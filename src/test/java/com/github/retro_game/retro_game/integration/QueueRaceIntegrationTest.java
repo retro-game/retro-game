@@ -37,7 +37,7 @@ public class QueueRaceIntegrationTest extends IntegrationTest {
   public void setUp() {
     alice = fixtures.user("alice");
     planet = fixtures.planet(alice, 1, 1, 1, body -> {
-      body.setBuildings(Map.of(BuildingKind.METAL_MINE, 1, BuildingKind.RESEARCH_LAB, 1));
+      body.setBuildings(Map.of(BuildingKind.METAL_MINE, 1, BuildingKind.RESEARCH_LAB, 1, BuildingKind.SHIPYARD, 1));
       body.setResources(new Resources(1e6, 1e6, 1e6));
     });
   }
@@ -47,6 +47,7 @@ public class QueueRaceIntegrationTest extends IntegrationTest {
     assertLosesTheRace("/buildings/construct", "kind", "METAL_MINE");
     assertLosesTheRace("/buildings/destroy", "kind", "METAL_MINE");
     assertLosesTheRace("/technologies/research", "kind", "ENERGY_TECHNOLOGY");
+    assertLosesTheRace("/shipyard/build", "kind", "ROCKET_LAUNCHER");
 
     fixtures.actAs(alice);
     buildingsService.construct(planet, BuildingKindDto.METAL_MINE);
@@ -67,7 +68,7 @@ public class QueueRaceIntegrationTest extends IntegrationTest {
       // Nothing changes, but the row is written.
       jdbcTemplate.update("update bodies set metal = metal where id = ?", planet);
       var loser = CompletableFuture.supplyAsync(() -> mvc.post().uri(path).param("body", "" + planet)
-          .param(parameter, value).with(fixtures.signedIn(alice)).with(csrf()).exchange());
+          .param(parameter, value).param("count", "1").with(fixtures.signedIn(alice)).with(csrf()).exchange());
       // It has read the planet and waits to write it.
       await(path).atMost(Duration.ofSeconds(5)).until(() -> jdbcTemplate.queryForObject(
           "select exists (select from pg_locks where not granted)", Boolean.class));
@@ -82,7 +83,8 @@ public class QueueRaceIntegrationTest extends IntegrationTest {
   // Whatever a queue request may change.
   private Map<String, Object> state() {
     return jdbcTemplate.queryForMap("select b.metal, b.crystal, b.deuterium, b.building_queue::text," +
-        " u.technology_queue::text, (select string_agg(e::text, ' ' order by e.id) from events e) as events" +
+        " b.shipyard_queue::text, b.shipyard_start_at, u.technology_queue::text," +
+        " (select string_agg(e::text, ' ' order by e.id) from events e) as events" +
         " from bodies b join users u on u.id = b.user_id");
   }
 }
