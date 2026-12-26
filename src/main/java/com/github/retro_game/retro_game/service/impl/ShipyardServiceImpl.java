@@ -329,6 +329,7 @@ public class ShipyardServiceImpl implements ShipyardServiceInternal {
       logger.info("Shipyard: bodyId={} kind={} count={}", body.getId(), entry.kind(), numBuilt);
 
       changed = true;
+      var entryStartTime = endTime - budget;
       if (itemTime >= 1000) {
         var secs = itemTime / 1000;
         budget -= numBuilt * secs;
@@ -337,7 +338,11 @@ public class ShipyardServiceImpl implements ShipyardServiceInternal {
         budget -= (numBuilt + numPerSec - 1) / numPerSec;
       }
       assert budget >= 0;
-      body.setUnitsCount(entry.kind(), body.getUnitsCount(entry.kind()) + numBuilt);
+      if (entry.kind() == UnitKind.SOLAR_SATELLITE) {
+        finishSolarSatellites(body, numBuilt, itemTime, entryStartTime);
+      } else {
+        body.setUnitsCount(entry.kind(), body.getUnitsCount(entry.kind()) + numBuilt);
+      }
 
       var toBuilt = entry.count() - numBuilt;
       if (toBuilt >= 1) {
@@ -360,6 +365,22 @@ public class ShipyardServiceImpl implements ShipyardServiceInternal {
         body.setShipyardStartAt(Date.from(Instant.ofEpochSecond(newStartAt)));
       }
     }
+  }
+
+  // A satellite gives energy only once it is finished, so the production up to then has to be added first.
+  private void finishSolarSatellites(Body body, int count, long itemTime, long startTime) {
+    var stepTime = Math.max(1, itemTime / 1000);
+    var numPerStep = (int) Math.max(1, 1000 / itemTime);
+    var at = startTime;
+    while (count > 0 && bodyServiceInternal.getProduction(body).availableEnergy() < 0) {
+      at += stepTime;
+      bodyServiceInternal.updateResources(body, Date.from(Instant.ofEpochSecond(at)));
+      var num = Math.min(count, numPerStep);
+      body.setUnitsCount(UnitKind.SOLAR_SATELLITE, body.getUnitsCount(UnitKind.SOLAR_SATELLITE) + num);
+      count -= num;
+    }
+    // With enough energy, the rest doesn't change the production.
+    body.setUnitsCount(UnitKind.SOLAR_SATELLITE, body.getUnitsCount(UnitKind.SOLAR_SATELLITE) + count);
   }
 
   private long getConstructionTime(Resources cost, Body body) {

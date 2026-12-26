@@ -32,6 +32,7 @@ import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
+import static org.assertj.core.api.Assertions.within;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 
 // The shipyard queue from the player's request to the finished units. It has no events: units are finished when their
@@ -235,6 +236,53 @@ public class ShipyardIntegrationTest extends IntegrationTest {
   }
 
   @Test
+  public void satellites_giveEnergyOnceTheyAreFinished() {
+    // It makes no difference how often the player looks.
+    for (var visits : List.of(1, 8)) {
+      var planet = planetWithMetalMine(visits, 10, Map.of(BuildingKind.SHIPYARD, 1));
+      fixtures.inTransaction(() -> body(planet).setResources(new Resources(2000, RICH, RICH)));
+      build(planet, UnitKindDto.ROCKET_LAUNCHER, 1);
+      build(planet, UnitKindDto.SOLAR_SATELLITE, 3);
+
+      var start = startOfTheQueue(planet);
+      for (var visit = 1; visit <= visits; visit++) {
+        bringForward(planet, start.plusSeconds(9360 / visits * visit));
+      }
+
+      // 0.4 hours for each unit and an hour with all of them. The mine lacks energy, so an hour gives 20, 109, 199 and
+      // 289 metal with 0 to 3 satellites.
+      assertThat(body(planet).getResources().getMetal()).as("%d visits", visits)
+          .isCloseTo(0.4 * (20 + 20 + 109 + 199) + 289, within(0.05));
+    }
+  }
+
+  @Test
+  public void satellites_moreThanTheMinesNeed() {
+    var planet = planetWithMetalMine(1, 1, Map.of(BuildingKind.SHIPYARD, 1));
+    build(planet, UnitKindDto.SOLAR_SATELLITE, 3);
+    bringForward(planet, startOfTheQueue(planet).plusSeconds(3 * 1440));
+
+    // The first one is enough for the mine: 20 metal an hour before it, and 53 after it.
+    assertThat(body(planet).getResources().getMetal()).isCloseTo(0.4 * 20 + 0.8 * 53, within(0.05));
+    assertUnits(planet, Map.of(UnitKind.SOLAR_SATELLITE, 3));
+  }
+
+  @Test
+  public void satellites_severalInASecond() {
+    var planet = planetWithMetalMine(1, 10, Map.of(BuildingKind.SHIPYARD, 1, BuildingKind.NANITE_FACTORY, 12));
+    // Ahead of the clock, or some would be finished between the requests.
+    bringForward(planet, Fixtures.now().toInstant().plusSeconds(3600));
+    var metal = body(planet).getResources().getMetal();
+    build(planet, UnitKindDto.SOLAR_SATELLITE, 5);
+    bringForward(planet, startOfTheQueue(planet).plusSeconds(3));
+
+    // Two in a second. An hour gives 20, 199 and 379 metal with 0, 2 and 4 satellites.
+    assertThat(body(planet).getResources().getMetal()).isCloseTo(metal + (20 + 199 + 379) / 3600.0, within(1e-6));
+    assertUnits(planet, Map.of(UnitKind.SOLAR_SATELLITE, 5));
+    assertIdle(planet);
+  }
+
+  @Test
   public void build_requirementsNotMet() {
     assertRefused(planet(Map.of()), UnitKindDto.ROCKET_LAUNCHER, 1, ShipyardQueueErrorDto.REQUIREMENTS_NOT_MET);
     // It needs level 2 of the silo.
@@ -407,6 +455,16 @@ public class ShipyardIntegrationTest extends IntegrationTest {
     return fixtures.planet(alice, 1, 1, position, body -> {
       body.setBuildings(buildings);
       body.setResources(new Resources(RICH, RICH, RICH));
+    });
+  }
+
+  // The mine has no energy but from satellites, 30 from each.
+  private long planetWithMetalMine(int system, int level, Map<BuildingKind, Integer> buildings) {
+    return fixtures.planet(alice, 1, system, 1, body -> {
+      body.setTemperature(40);
+      body.setBuildings(buildings);
+      body.setBuildingLevel(BuildingKind.METAL_MINE, level);
+      body.setResources(new Resources(0, RICH, RICH));
     });
   }
 

@@ -20,6 +20,9 @@ public interface BodyServiceInternal extends BodyService {
 
   void updateResourcesAndShipyard(Body body, Date at);
 
+  // Leaves the shipyard as it is.
+  void updateResources(Body body, Date at);
+
   ProductionDto getProduction(Body body);
 
   void destroyMoon(Body moon);

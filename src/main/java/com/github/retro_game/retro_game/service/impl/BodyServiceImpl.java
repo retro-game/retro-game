@@ -627,7 +627,8 @@ class BodyServiceImpl implements BodyServiceInternal {
     updateResources(body, at);
   }
 
-  private void updateResources(Body body, Date at) {
+  @Override
+  public void updateResources(Body body, Date at) {
     Date updatedAt = body.getUpdatedAt();
 
     if (!at.after(updatedAt)) {
