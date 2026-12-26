@@ -2,7 +2,9 @@ package com.github.retro_game.retro_game.controller;
 
 import com.github.retro_game.retro_game.controller.activity.Activity;
 import com.github.retro_game.retro_game.controller.form.BuildUnitsForm;
+import com.github.retro_game.retro_game.dto.ShipyardQueueEntryDto;
 import com.github.retro_game.retro_game.dto.ShipyardQueueErrorDto;
+import com.github.retro_game.retro_game.dto.UnitKindDto;
 import com.github.retro_game.retro_game.dto.UnitTypeDto;
 import com.github.retro_game.retro_game.service.ShipyardService;
 import com.github.retro_game.retro_game.service.UserService;
@@ -35,18 +37,25 @@ public class ShipyardController {
                          @RequestParam(name = "error", required = false) ShipyardQueueErrorDto error,
                          Model model) {
     var ctx = userService.getCurrentUserContext(bodyId);
+    var pair = shipyardService.getUnitsAndQueuePair(bodyId, type);
 
     var p = ctx.curBody().production();
     var neededSatellites = 0;
-    if (p.availableEnergy() < 0 && p.singleSolarSatelliteEnergyProduction() > 0)
+    if (p.availableEnergy() < 0 && p.singleSolarSatelliteEnergyProduction() > 0) {
+      var queuedSatellites = pair.queue().stream()
+          .filter(entry -> entry.kind() == UnitKindDto.SOLAR_SATELLITE)
+          .mapToInt(ShipyardQueueEntryDto::count)
+          .sum();
       neededSatellites = (int) Math.ceil(-(double) p.availableEnergy() / p.singleSolarSatelliteEnergyProduction());
+      neededSatellites = Math.max(0, neededSatellites - queuedSatellites);
+    }
 
     model.addAttribute("bodyId", bodyId);
     model.addAttribute("ctx", ctx);
     model.addAttribute("type", type);
     model.addAttribute("error", error);
     model.addAttribute("neededSatellites", neededSatellites);
-    model.addAttribute("pair", shipyardService.getUnitsAndQueuePair(bodyId, type));
+    model.addAttribute("pair", pair);
     return "shipyard";
   }
 

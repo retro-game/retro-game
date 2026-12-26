@@ -451,6 +451,18 @@ public class ShipyardIntegrationTest extends IntegrationTest {
     assertThat(mvc.get().uri("/shipyard").param("body", "" + planet).with(fixtures.signedIn(alice)))
         .hasStatusOk()
         .bodyText().contains("data-set-for=\"count_SOLAR_SATELLITE\" data-set-value=\"9\"");
+
+    // Those in the queue are on their way.
+    build(planet, UnitKindDto.SOLAR_SATELLITE, 4);
+    build(planet, UnitKindDto.ROCKET_LAUNCHER, 1);
+    build(planet, UnitKindDto.SOLAR_SATELLITE, 2);
+    assertThat(mvc.get().uri("/shipyard").param("body", "" + planet).with(fixtures.signedIn(alice)))
+        .hasStatusOk()
+        .bodyText().contains("data-set-for=\"count_SOLAR_SATELLITE\" data-set-value=\"3\"");
+    build(planet, UnitKindDto.SOLAR_SATELLITE, 4);
+    assertThat(mvc.get().uri("/shipyard").param("body", "" + planet).with(fixtures.signedIn(alice)))
+        .hasStatusOk()
+        .bodyText().contains("Solar Satellite").doesNotContain("Needed satellites");
   }
 
   @Test
