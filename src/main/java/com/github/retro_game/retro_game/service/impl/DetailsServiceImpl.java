@@ -8,13 +8,13 @@ import com.github.retro_game.retro_game.model.unit.UnitItem;
 import com.github.retro_game.retro_game.repository.UserRepository;
 import com.github.retro_game.retro_game.security.CustomUser;
 import com.github.retro_game.retro_game.service.DetailsService;
+import io.vavr.Tuple2;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.util.Assert;
 
 import jakarta.annotation.PostConstruct;
-import java.util.Collection;
 import java.util.EnumMap;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -62,16 +62,12 @@ class DetailsServiceImpl implements DetailsService {
 
     BuildingKind k = Converter.convert(kind);
 
-    Collection<BuildingQueueEntry> queue = body.getBuildingQueue().values();
+    var queue = body.getBuildingQueue();
 
+    // A demolition would be added behind the queue.
+    var levels = buildingsServiceInternal.getCurrentAndFutureLevels(body);
     var currentLevel = body.getBuildingLevel(k);
-    var futureLevel = currentLevel;
-    for (BuildingQueueEntry entry : queue) {
-      if (entry.kind() == k) {
-        assert entry.action() == BuildingQueueAction.CONSTRUCT || entry.action() == BuildingQueueAction.DESTROY;
-        futureLevel += entry.action() == BuildingQueueAction.CONSTRUCT ? 1 : -1;
-      }
-    }
+    var futureLevel = getFutureLevel(levels, k);
 
     ResourcesDto destructionCost = null;
     long destructionTime = 0;
@@ -83,8 +79,8 @@ class DetailsServiceImpl implements DetailsService {
       var cost = ItemCostUtils.getCost(k, futureLevel - 1);
       destructionCost = Converter.convert(cost);
 
-      var roboticsFactoryLevel = body.getBuildingLevel(BuildingKind.ROBOTICS_FACTORY);
-      var naniteFactoryLevel = body.getBuildingLevel(BuildingKind.NANITE_FACTORY);
+      var roboticsFactoryLevel = getFutureLevel(levels, BuildingKind.ROBOTICS_FACTORY);
+      var naniteFactoryLevel = getFutureLevel(levels, BuildingKind.NANITE_FACTORY);
       destructionTime = itemTimeUtils.getBuildingDestructionTime(cost, roboticsFactoryLevel, naniteFactoryLevel);
 
       if (queue.size() < buildingQueueCapacity && (!queue.isEmpty() || body.getResources().greaterOrEqual(cost))) {
@@ -94,6 +90,11 @@ class DetailsServiceImpl implements DetailsService {
 
     return new BuildingDetailsDto(currentLevel, futureLevel, destructionCost, destructionTime, destroyable,
         canDestroyNow);
+  }
+
+  private static int getFutureLevel(Map<BuildingKind, Tuple2<Integer, Integer>> levels, BuildingKind kind) {
+    var level = levels.get(kind);
+    return level != null ? level._2 : 0;
   }
 
   @Override

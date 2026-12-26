@@ -665,6 +665,32 @@ public class BuildingsIntegrationTest extends IntegrationTest {
   }
 
   @Test
+  public void detailsPage_countsTheQueueInTheDemolitionTime() {
+    var planet = planet(Map.of(BuildingKind.ROBOTICS_FACTORY, 1, BuildingKind.METAL_MINE, 2));
+    construct(planet, BuildingKindDto.ROBOTICS_FACTORY);
+    fixtures.actAs(alice);
+    // 108 / 3, with the second level of the robotics factory.
+    assertThat(detailsService.getBuildingDetails(planet, BuildingKindDto.METAL_MINE).getDestructionTime())
+        .isEqualTo(36);
+
+    destroy(planet, BuildingKindDto.METAL_MINE);
+    var roboticsFactoryAt = events.runNext();
+    var metalMineAt = events.runNext();
+    assertThat(Duration.between(roboticsFactoryAt.toInstant(), metalMineAt.toInstant()))
+        .isEqualTo(Duration.ofSeconds(36));
+
+    // 108 / 11 / 2, with the nanite factory.
+    var other = fixtures.planet(alice, 1, 1, 2, body -> {
+      body.setBuildings(Map.of(BuildingKind.ROBOTICS_FACTORY, 10, BuildingKind.METAL_MINE, 2));
+      body.setResources(new Resources(RICH, RICH, RICH));
+    });
+    construct(other, BuildingKindDto.NANITE_FACTORY);
+    fixtures.actAs(alice);
+    assertThat(detailsService.getBuildingDetails(other, BuildingKindDto.METAL_MINE).getDestructionTime())
+        .isEqualTo(4);
+  }
+
+  @Test
   public void page_countsTheQueueInCostAndTime() {
     var planet = planet(Map.of());
     construct(planet, BuildingKindDto.ROBOTICS_FACTORY);
