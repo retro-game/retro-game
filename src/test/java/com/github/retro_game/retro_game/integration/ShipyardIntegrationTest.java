@@ -354,6 +354,23 @@ public class ShipyardIntegrationTest extends IntegrationTest {
   }
 
   @Test
+  public void missiles_moreThanTheSiloHolds() {
+    var planet = planet(Map.of(BuildingKind.SHIPYARD, 1, BuildingKind.MISSILE_SILO, 5));
+    fixtures.inTransaction(() -> body(planet).setUnitsCount(UnitKind.ANTI_BALLISTIC_MISSILE, 50));
+    fixtures.actAs(alice);
+    buildingsService.destroy(planet, BuildingKindDto.MISSILE_SILO);
+    events.runNext();
+
+    // The missiles stay, although the silo holds only 40 now.
+    assertUnits(planet, Map.of(UnitKind.ANTI_BALLISTIC_MISSILE, 50));
+    assertThat(mvc.get().uri("/shipyard").param("body", "" + planet).with(fixtures.signedIn(alice))).hasStatusOk();
+    for (var missile : List.of(UnitKindDto.ANTI_BALLISTIC_MISSILE, UnitKindDto.INTERPLANETARY_MISSILE)) {
+      assertThat(shownUnit(planet, missile).maxBuildable()).isZero();
+      assertRefused(planet, missile, 1, ShipyardQueueErrorDto.NOT_ENOUGH_CAPACITY);
+    }
+  }
+
+  @Test
   public void build_wrongCount() {
     var planet = planet(Map.of(BuildingKind.SHIPYARD, 1));
     for (var count : List.of("0", "-1", "99999999999", "")) {

@@ -172,8 +172,8 @@ public class ShipyardServiceImpl implements ShipyardServiceInternal {
         body.getUnitsCount(UnitKind.ANTI_BALLISTIC_MISSILE) + state.getOrDefault(UnitKind.ANTI_BALLISTIC_MISSILE, 0);
     var numIPM =
         body.getUnitsCount(UnitKind.INTERPLANETARY_MISSILE) + state.getOrDefault(UnitKind.INTERPLANETARY_MISSILE, 0);
-    var max = capacity - (numABM + 2 * numIPM);
-    assert max >= 0;
+    // There may be more than it holds after a level of the silo has been destroyed.
+    var max = Math.max(0, capacity - (numABM + 2 * numIPM));
     if (kind == UnitKind.INTERPLANETARY_MISSILE) {
       max /= 2;
     }
