@@ -1,21 +1,28 @@
 package com.github.retro_game.retro_game.integration;
 
-import com.github.retro_game.retro_game.dto.CoordinatesDto;
-import com.github.retro_game.retro_game.dto.CoordinatesKindDto;
 import com.github.retro_game.retro_game.dto.MissionDto;
-import com.github.retro_game.retro_game.dto.ResourcesDto;
-import com.github.retro_game.retro_game.dto.SendFleetParamsDto;
 import com.github.retro_game.retro_game.dto.UnitKindDto;
+import com.github.retro_game.retro_game.entity.Body;
+import com.github.retro_game.retro_game.entity.Coordinates;
+import com.github.retro_game.retro_game.entity.CoordinatesKind;
+import com.github.retro_game.retro_game.entity.Event;
 import com.github.retro_game.retro_game.entity.Flight;
 import com.github.retro_game.retro_game.entity.Mission;
 import com.github.retro_game.retro_game.entity.Party;
 import com.github.retro_game.retro_game.entity.Resources;
+import com.github.retro_game.retro_game.entity.TechnologyKind;
 import com.github.retro_game.retro_game.entity.UnitKind;
 import com.github.retro_game.retro_game.repository.BodyRepository;
+import com.github.retro_game.retro_game.repository.EventRepository;
 import com.github.retro_game.retro_game.repository.FlightRepository;
 import com.github.retro_game.retro_game.repository.PartyRepository;
 import com.github.retro_game.retro_game.repository.UserRepository;
 import com.github.retro_game.retro_game.service.FlightService;
+import com.github.retro_game.retro_game.service.PartyService;
+import com.github.retro_game.retro_game.service.exception.PartyDoesNotExistException;
+import com.github.retro_game.retro_game.service.exception.UnauthorizedPartyAccessException;
+import com.github.retro_game.retro_game.service.exception.UserDoesNotExistException;
+import com.github.retro_game.retro_game.service.exception.WrongTargetUserException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -24,29 +31,36 @@ import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
 import java.sql.Timestamp;
 import java.time.Duration;
-import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.CompletableFuture;
 
+import static com.github.retro_game.retro_game.integration.Flights.NO_CARGO;
+import static com.github.retro_game.retro_game.integration.Flights.between;
+import static com.github.retro_game.retro_game.integration.Flights.planetAt;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.awaitility.Awaitility.await;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 
 // alice sends her fleets from a moon to bob's colony.
 public class PartyIntegrationTest extends IntegrationTest {
   @Autowired
-  private FlightService flightService;
-  @Autowired
   private BodyRepository bodyRepository;
+  @Autowired
+  private EventRepository eventRepository;
   @Autowired
   private FlightRepository flightRepository;
   @Autowired
-  private PartyRepository partyRepository;
-  @Autowired
-  private UserRepository userRepository;
+  private FlightService flightService;
   @Autowired
   private JdbcTemplate jdbcTemplate;
+  @Autowired
+  private PartyRepository partyRepository;
+  @Autowired
+  private PartyService partyService;
+  @Autowired
+  private UserRepository userRepository;
 
   private long alice;
   private long home;
@@ -54,10 +68,12 @@ public class PartyIntegrationTest extends IntegrationTest {
   private long bobsHome;
   private long colony;
   private long colonysMoon;
+  private long carol;
+  private long carolsHome;
 
   @BeforeEach
   public void setUp() {
-    alice = fixtures.user("alice");
+    alice = fixtures.user("alice", user -> user.setTechnologies(Map.of(TechnologyKind.COMPUTER_TECHNOLOGY, 5)));
     home = fixtures.moon(alice, 1, 1, 1, body -> {
       body.setResources(new Resources(10000, 10000, 10000));
       body.setUnits(Map.of(UnitKind.SMALL_CARGO, 5));
@@ -66,7 +82,12 @@ public class PartyIntegrationTest extends IntegrationTest {
     bobsHome = fixtures.planet(bob, 1, 1, 2);
     colony = fixtures.planet(bob, 1, 1, 3);
     colonysMoon = fixtures.moon(bob, 1, 1, 3);
-    fixtures.rankEqually(alice, bob);
+    carol = fixtures.user("carol");
+    carolsHome = fixtures.moon(carol, 1, 1, 4, body -> {
+      body.setResources(new Resources(0, 0, 10000));
+      body.setUnits(Map.of(UnitKind.SMALL_CARGO, 5));
+    });
+    fixtures.rankEqually(alice, bob, carol);
   }
 
   @Test
@@ -78,7 +99,7 @@ public class PartyIntegrationTest extends IntegrationTest {
 
     var party = partyRepository.findAll().getFirst();
     assertThat(result).hasRedirectedUrl("/party?body=" + home + "&party=" + party.getId());
-    assertThat(flight().getParty().getId()).isEqualTo(party.getId());
+    assertThat(flights.only().getParty().getId()).isEqualTo(party.getId());
     assertThat(mvc.get().uri("/party").param("body", "" + home).param("party", "" + party.getId())
         .with(fixtures.signedIn(alice)))
         .hasStatusOk()
@@ -150,18 +171,179 @@ public class PartyIntegrationTest extends IntegrationTest {
   public void create_lostRace() {
     var flight = send(MissionDto.ATTACK);
 
-    var request = fixtures.inTransaction(() -> {
-      // Nothing changes, but the row is written.
-      jdbcTemplate.update("update flights set metal = metal");
-      var loser = CompletableFuture.supplyAsync(() -> create(alice, home, flight));
-      // It has read the flight and waits to write it.
-      await().atMost(Duration.ofSeconds(5)).until(() -> jdbcTemplate.queryForObject(
-          "select exists (select from pg_locks where not granted)", Boolean.class));
-      return loser;
-    });
-
-    assertRefused(request.join(), "CONCURRENCY");
+    assertRefused(flights.loseRace("flights", flight, () -> create(alice, home, flight)), "CONCURRENCY");
     assertThat(partyRepository.count()).isZero();
+  }
+
+  @Test
+  public void invite_fromTheParty() {
+    var party = party();
+
+    for (var i = 0; i < 2; i++) {
+      assertThat(mvc.post().uri("/party/invite").param("body", "" + home).param("party", "" + party)
+          .param("name", "Carol").with(fixtures.signedIn(alice)).with(csrf()))
+          .hasRedirectedUrl("/party?body=" + home + "&party=" + party);
+    }
+
+    assertThat(jdbcTemplate.queryForList("select user_id from party_users order by user_id", Long.class))
+        .containsExactly(alice, carol);
+    // Only the owner invites.
+    assertThat(partyPage(alice, home, party)).hasStatusOk().bodyText().contains("carol", "action=\"/party/invite\"");
+    assertThat(partyPage(carol, carolsHome, party)).hasStatusOk().bodyText().contains("alice")
+        .doesNotContain("action=\"/party/invite\"");
+    assertThat(mvc.get().uri("/flights/send").param("body", "" + carolsHome).with(fixtures.signedIn(carol)))
+        .hasStatusOk()
+        .bodyText().contains("id=\"party_" + party + "\"");
+  }
+
+  @Test
+  public void invite_refused() {
+    var party = party();
+
+    fixtures.actAs(alice);
+    assertThatThrownBy(() -> partyService.invite(home, party, "nobody"))
+        .isInstanceOf(UserDoesNotExistException.class);
+    assertThatThrownBy(() -> partyService.invite(home, party + 1, "carol"))
+        .isInstanceOf(PartyDoesNotExistException.class);
+    fixtures.actAs(carol);
+    assertThatThrownBy(() -> partyService.invite(carolsHome, party, "carol"))
+        .isInstanceOf(UnauthorizedPartyAccessException.class);
+    assertThatThrownBy(() -> partyService.get(carolsHome, party))
+        .isInstanceOf(UnauthorizedPartyAccessException.class);
+    assertThat(jdbcTemplate.queryForList("select user_id from party_users", Long.class)).containsExactly(alice);
+  }
+
+  // A fleet that is faster than the party waits for it.
+  @Test
+  public void join_arrivesWithTheParty() {
+    var party = party();
+    invite(party, "carol");
+    var first = flights.only();
+
+    // The party's target and mission count, not the form's.
+    assertThat(join(party, "mission", "DESTROY", "position", "9", "kind", "MOON"))
+        .hasRedirectedUrl("/flights?body=" + carolsHome);
+
+    var second = flights.last();
+    assertThat(second.getParty().getId()).isEqualTo(party);
+    assertThat(second.getMission()).isEqualTo(Mission.ATTACK);
+    assertThat(second.getTargetBody().getId()).isEqualTo(colony);
+    assertThat(second.getTargetCoordinates()).isEqualTo(new Coordinates(1, 1, 3, CoordinatesKind.PLANET));
+    assertThat(second.getArrivalAt()).isEqualTo(first.getArrivalAt());
+    assertThat(between(second.getArrivalAt(), second.getReturnAt())).isEqualTo(Duration.ofSeconds(4972));
+    assertThat(flights.get(first.getId())).extracting(Flight::getArrivalAt, Flight::getReturnAt)
+        .containsExactly(first.getArrivalAt(), first.getReturnAt());
+    assertThat(eventRepository.findAll()).extracting(Event::getAt, Event::getParam)
+        .containsExactly(tuple(first.getArrivalAt(), first.getId()));
+    // bob sees the party coming.
+    assertThat(partyPage(bob, colony, party)).hasStatusOk().bodyText().contains("alice", "carol");
+  }
+
+  // The party waits for a slower fleet, up to 30 % of the time it has left.
+  @Test
+  public void join_delaysTheParty() {
+    var party = party();
+    invite(party, "carol");
+    var first = flights.only();
+
+    assertThat(join(party, "factor", "8")).hasRedirectedUrl("/flights?body=" + carolsHome);
+
+    var second = flights.last();
+    assertThat(between(second.getDepartureAt(), second.getArrivalAt())).isEqualTo(Duration.ofSeconds(6213));
+    assertThat(between(second.getArrivalAt(), second.getReturnAt())).isEqualTo(Duration.ofSeconds(6213));
+    var delayed = flights.get(first.getId());
+    assertThat(delayed.getArrivalAt()).isEqualTo(second.getArrivalAt());
+    assertThat(between(delayed.getArrivalAt(), delayed.getReturnAt()))
+        .isEqualTo(between(first.getArrivalAt(), first.getReturnAt()));
+    assertThat(eventRepository.findAll()).extracting(Event::getAt, Event::getParam)
+        .containsExactly(tuple(second.getArrivalAt(), first.getId()));
+  }
+
+  @Test
+  public void join_refused() {
+    var party = party();
+    var dangling = partyWithoutFlights(colony);
+
+    assertJoinRefused(join(party), "UNAUTHORIZED_PARTY_ACCESS");
+    invite(party, "carol");
+    invite(party, "bob");
+    invite(dangling, "carol");
+    assertJoinRefused(join(party, "mission", "TRANSPORT"), "WRONG_MISSION");
+    assertJoinRefused(join(party + 1000), "PARTY_DOES_NOT_EXIST");
+    assertJoinRefused(join(dangling), "PARTY_DOES_NOT_EXIST");
+    // 7099 seconds, and the party has 4984 left.
+    assertJoinRefused(join(party, "factor", "7"), "TOO_LATE");
+    fixtures.inTransaction(() -> body(bobsHome).setUnits(Map.of(UnitKind.SMALL_CARGO, 1)));
+    jdbcTemplate.update("update bodies set deuterium = 1000 where id = ?", bobsHome);
+    assertThatThrownBy(() -> flights.send(bobsHome, MissionDto.ATTACK, planetAt(1, 1, 3),
+        Map.of(UnitKindDto.SMALL_CARGO, 1), 10, NO_CARGO, party))
+        .isInstanceOf(WrongTargetUserException.class);
+    assertThat(flightRepository.count()).isEqualTo(1);
+
+    // 64 fleets are the most.
+    jdbcTemplate.update("insert into flights (start_user_id, start_body_id, target_user_id, target_body_id," +
+        " target_galaxy, target_system, target_position, target_kind, party_id, departure_at, arrival_at, return_at," +
+        " mission, metal, crystal, deuterium, units) select start_user_id, start_body_id, target_user_id," +
+        " target_body_id, target_galaxy, target_system, target_position, target_kind, party_id, departure_at," +
+        " arrival_at, return_at, mission, metal, crystal, deuterium, units from flights, generate_series(1, 63)");
+    assertJoinRefused(join(party), "TOO_MANY_PARTY_FLIGHTS");
+    jdbcTemplate.update("delete from flights where id = (select max(id) from flights)");
+    assertThat(join(party)).hasRedirectedUrl("/flights?body=" + carolsHome);
+  }
+
+  @Test
+  public void recall_withinAParty() {
+    var party = party();
+    var first = flights.only();
+    var second = joinAsAlice(party);
+    var third = joinAsAlice(party);
+    flights.letPass(Duration.ofHours(1));
+    var arrivalAt = flights.get(first.getId()).getArrivalAt();
+    var event = onlyEvent();
+
+    // A member only leaves.
+    recall(third);
+    assertThat(flights.get(third.getId()).getParty()).isNull();
+    assertThat(eventRepository.findById(event.getId()).orElseThrow().getParam()).isEqualTo(first.getId());
+
+    // The leader hands the event over.
+    recall(first);
+    assertThat(flights.get(first.getId()).getParty()).isNull();
+    assertThat(flights.get(second.getId()).getParty().getId()).isEqualTo(party);
+    assertThat(eventRepository.findById(event.getId()).orElseThrow())
+        .extracting(Event::getAt, Event::getParam).containsExactly(arrivalAt, second.getId());
+    assertThat(eventRepository.count()).isEqualTo(3);
+
+    // The last one ends the party.
+    recall(second);
+    assertThat(partyRepository.count()).isZero();
+    assertThat(eventRepository.existsById(event.getId())).isFalse();
+
+    for (var i = 0; i < 3; i++) {
+      events.runNext();
+    }
+    assertThat(flightRepository.count()).isZero();
+    assertThat(eventRepository.count()).isZero();
+    assertThat(body(home).getUnitsCount(UnitKind.SMALL_CARGO)).isEqualTo(5);
+  }
+
+  // The others attack without the leader.
+  @Test
+  public void recall_ofTheLeader() {
+    var party = party();
+    var first = flights.only();
+    var second = joinAsAlice(party);
+    flights.letPass(Duration.ofHours(1));
+    recall(first);
+
+    assertThat(events.runNext()).isEqualTo(flights.get(second.getId()).getArrivalAt());
+
+    assertThat(partyRepository.count()).isZero();
+    assertThat(flights.get(second.getId()).getParty()).isNull();
+    events.runNext();
+    events.runNext();
+    assertThat(flightRepository.count()).isZero();
+    assertThat(body(home).getUnitsCount(UnitKind.SMALL_CARGO)).isEqualTo(5);
   }
 
   // Older versions let a returning fleet make a party, which then stayed without flights.
@@ -184,21 +366,66 @@ public class PartyIntegrationTest extends IntegrationTest {
 
     assertThat(abandon()).hasRedirectedUrl("/body-settings/abandon?body=" + colony + "&error=FLIGHTS_EXIST");
 
-    assertThat(flight().getParty()).isNotNull();
+    assertThat(flights.only().getParty()).isNotNull();
     assertThat(bodyRepository.findAllById(List.of(colony, colonysMoon))).hasSize(2);
+  }
+
+  private Body body(long id) {
+    return bodyRepository.findById(id).orElseThrow();
   }
 
   // Returns the id of the flight, which is the only one.
   private long send(MissionDto mission) {
-    fixtures.actAs(alice);
-    flightService.send(new SendFleetParamsDto(home, new EnumMap<>(Map.of(UnitKindDto.SMALL_CARGO, 5)), mission, 1,
-        new CoordinatesDto(1, 1, 3, CoordinatesKindDto.PLANET), 10, new ResourcesDto(0, 0, 0), null));
-    return flight().getId();
+    flights.send(home, mission, planetAt(1, 1, 3), Map.of(UnitKindDto.SMALL_CARGO, 5));
+    return flights.only().getId();
   }
 
-  private Flight flight() {
-    assertThat(flightRepository.count()).isEqualTo(1);
-    return flightRepository.findAll().getFirst();
+  // A party of one small cargo of alice's, 4984 seconds away from bob's colony.
+  private long party() {
+    var flight = flights.send(home, MissionDto.ATTACK, planetAt(1, 1, 3), Map.of(UnitKindDto.SMALL_CARGO, 1));
+    fixtures.actAs(alice);
+    return partyService.create(home, flight.getId());
+  }
+
+  private void invite(long party, String name) {
+    fixtures.actAs(alice);
+    partyService.invite(home, party, name);
+  }
+
+  private Flight joinAsAlice(long party) {
+    return flights.send(home, MissionDto.ATTACK, planetAt(1, 1, 3), Map.of(UnitKindDto.SMALL_CARGO, 1), 10, NO_CARGO,
+        party);
+  }
+
+  // carol sends a small cargo, 4972 seconds at full speed. The changes are names and values in turn.
+  private MvcTestResult join(long party, String... changes) {
+    var params = new HashMap<>(Map.of("body", "" + carolsHome, "party", "" + party, "mission", "ATTACK", "galaxy", "1",
+        "system", "1", "position", "3", "kind", "PLANET", "factor", "10", "units[SMALL_CARGO]", "1"));
+    for (var i = 0; i < changes.length; i += 2) {
+      params.put(changes[i], changes[i + 1]);
+    }
+    var request = mvc.post().uri("/flights/send").with(fixtures.signedIn(carol)).with(csrf());
+    params.forEach(request::param);
+    return request.exchange();
+  }
+
+  private void assertJoinRefused(MvcTestResult result, String error) {
+    assertThat(result).hasRedirectedUrl("/flights/send?body=" + carolsHome + "&error=" + error);
+  }
+
+  private void recall(Flight flight) {
+    fixtures.actAs(alice);
+    flightService.recall(home, flight.getId());
+  }
+
+  private Event onlyEvent() {
+    assertThat(eventRepository.count()).isEqualTo(1);
+    return eventRepository.findAll().getFirst();
+  }
+
+  private MvcTestResult partyPage(long user, long body, long party) {
+    return mvc.get().uri("/party").param("body", "" + body).param("party", "" + party).with(fixtures.signedIn(user))
+        .exchange();
   }
 
   private long partyWithoutFlights(long target) {

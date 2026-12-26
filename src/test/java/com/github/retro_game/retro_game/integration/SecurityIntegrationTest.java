@@ -4,6 +4,7 @@ import com.github.retro_game.retro_game.entity.Resources;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 
 import java.util.List;
 
@@ -60,6 +61,31 @@ public class SecurityIntegrationTest extends IntegrationTest {
             .as(queue + action)
             .hasStatus(HttpStatus.FORBIDDEN);
       }
+    }
+  }
+
+  @Test
+  public void flights_someoneElsesBody() {
+    for (var path : List.of("/flights/send", "/flights/send-missiles", "/flights/recall", "/party/create",
+        "/party/invite")) {
+      assertThat(mvc.post().uri(path).param("body", "" + bobPlanet).param("mission", "TRANSPORT").param("galaxy", "1")
+          .param("system", "1").param("position", "4").param("kind", "PLANET").param("factor", "10")
+          .param("units[SMALL_CARGO]", "1").param("numMissiles", "1").param("mainTarget", "ROCKET_LAUNCHER")
+          .param("flight", "1").param("party", "1").param("name", "alice")
+          .with(fixtures.signedIn(alice)).with(csrf()))
+          .as(path)
+          .hasStatus(HttpStatus.FORBIDDEN);
+    }
+    assertThat(mvc.post().uri("/flights/send-probes").contentType(MediaType.APPLICATION_JSON)
+        .content("{\"body\":" + bobPlanet + ",\"galaxy\":1,\"system\":1,\"position\":4,\"kind\":\"PLANET\"," +
+            "\"count\":1}")
+        .with(fixtures.signedIn(alice)))
+        .hasStatus(HttpStatus.FORBIDDEN);
+    for (var path : List.of("/flights", "/flights/send", "/flights/send-missiles", "/party", "/phalanx")) {
+      assertThat(mvc.get().uri(path).param("body", "" + bobPlanet).param("party", "1").param("galaxy", "1")
+          .param("system", "1").param("position", "4").with(fixtures.signedIn(alice)))
+          .as(path)
+          .hasStatus(HttpStatus.FORBIDDEN);
     }
   }
 
