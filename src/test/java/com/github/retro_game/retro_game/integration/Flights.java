@@ -99,9 +99,14 @@ public class Flights {
 
   // The answer to a request that has read the row when another transaction writes it.
   public MvcTestResult loseRace(String table, long id, Supplier<MvcTestResult> request) {
+    // Nothing changes, but the row is written.
+    return loseRace("update " + table + " set metal = metal where id = " + id, request);
+  }
+
+  // The same with the other transaction's statement.
+  public MvcTestResult loseRace(String update, Supplier<MvcTestResult> request) {
     return fixtures.inTransaction(() -> {
-      // Nothing changes, but the row is written.
-      jdbcTemplate.update("update " + table + " set metal = metal where id = ?", id);
+      jdbcTemplate.update(update);
       var loser = CompletableFuture.supplyAsync(request);
       // It waits to write the row.
       await().atMost(Duration.ofSeconds(5)).until(() -> jdbcTemplate.queryForObject(

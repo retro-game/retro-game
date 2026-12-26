@@ -19,14 +19,12 @@ import com.github.retro_game.retro_game.repository.PartyRepository;
 import com.github.retro_game.retro_game.repository.UserRepository;
 import com.github.retro_game.retro_game.service.FlightService;
 import com.github.retro_game.retro_game.service.PartyService;
-import com.github.retro_game.retro_game.service.exception.PartyDoesNotExistException;
-import com.github.retro_game.retro_game.service.exception.UnauthorizedPartyAccessException;
-import com.github.retro_game.retro_game.service.exception.UserDoesNotExistException;
 import com.github.retro_game.retro_game.service.exception.WrongTargetUserException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
@@ -181,8 +179,7 @@ public class PartyIntegrationTest extends IntegrationTest {
     var party = party();
 
     for (var i = 0; i < 2; i++) {
-      assertThat(mvc.post().uri("/party/invite").param("body", "" + home).param("party", "" + party)
-          .param("name", "Carol").with(fixtures.signedIn(alice)).with(csrf()))
+      assertThat(postInvite(alice, home, party, "Carol"))
           .hasRedirectedUrl("/party?body=" + home + "&party=" + party);
     }
 
@@ -201,17 +198,48 @@ public class PartyIntegrationTest extends IntegrationTest {
   public void invite_refused() {
     var party = party();
 
-    fixtures.actAs(alice);
-    assertThatThrownBy(() -> partyService.invite(home, party, "nobody"))
-        .isInstanceOf(UserDoesNotExistException.class);
-    assertThatThrownBy(() -> partyService.invite(home, party + 1, "carol"))
-        .isInstanceOf(PartyDoesNotExistException.class);
-    fixtures.actAs(carol);
-    assertThatThrownBy(() -> partyService.invite(carolsHome, party, "carol"))
-        .isInstanceOf(UnauthorizedPartyAccessException.class);
-    assertThatThrownBy(() -> partyService.get(carolsHome, party))
-        .isInstanceOf(UnauthorizedPartyAccessException.class);
+    assertThat(postInvite(alice, home, party, "nobody"))
+        .hasRedirectedUrl("/party?body=" + home + "&party=" + party + "&error=USER_DOES_NOT_EXIST");
+    assertThat(postInvite(carol, carolsHome, party, "carol"))
+        .hasRedirectedUrl("/party?body=" + carolsHome + "&party=" + party + "&error=UNAUTHORIZED_PARTY_ACCESS");
+    // The page of a party that is gone could not show the error.
+    assertThat(postInvite(alice, home, party + 1, "carol"))
+        .hasRedirectedUrl("/flights?body=" + home + "&error=PARTY_DOES_NOT_EXIST");
+    assertThat(postInvite(alice, home, party, "no_name")).hasStatus(HttpStatus.BAD_REQUEST);
+
     assertThat(jdbcTemplate.queryForList("select user_id from party_users", Long.class)).containsExactly(alice);
+  }
+
+  @Test
+  public void invite_lostRace() {
+    var party = party();
+
+    // Nothing changes, but the member's row is written.
+    var result = flights.loseRace("update party_users set user_id = user_id where party_id = " + party,
+        () -> postInvite(alice, home, party, "carol"));
+
+    assertThat(result).hasRedirectedUrl("/party?body=" + home + "&party=" + party + "&error=CONCURRENCY");
+    assertThat(jdbcTemplate.queryForList("select user_id from party_users", Long.class)).containsExactly(alice);
+  }
+
+  @Test
+  public void page_showsTheError() {
+    var party = party();
+
+    assertThat(partyPage(alice, home, party)).hasStatusOk().bodyText().doesNotContain("class=\"error\"");
+    assertThat(mvc.get().uri("/party").param("body", "" + home).param("party", "" + party)
+        .param("error", "USER_DOES_NOT_EXIST").with(fixtures.signedIn(alice)))
+        .hasStatusOk()
+        .bodyText().contains("<td class=\"error\">There is no player of that name!</td>", "action=\"/party/invite\"");
+  }
+
+  @Test
+  public void page_notFound() {
+    var party = party();
+
+    assertThat(partyPage(alice, home, party + 1)).hasStatus(HttpStatus.NOT_FOUND);
+    // carol isn't invited.
+    assertThat(partyPage(carol, carolsHome, party)).hasStatus(HttpStatus.NOT_FOUND);
   }
 
   // A fleet that is faster than the party waits for it.
@@ -420,6 +448,11 @@ public class PartyIntegrationTest extends IntegrationTest {
   private void invite(long party, String name) {
     fixtures.actAs(alice);
     partyService.invite(home, party, name);
+  }
+
+  private MvcTestResult postInvite(long user, long body, long party, String name) {
+    return mvc.post().uri("/party/invite").param("body", "" + body).param("party", "" + party).param("name", name)
+        .with(fixtures.signedIn(user)).with(csrf()).exchange();
   }
 
   private Flight joinAsAlice(long party) {

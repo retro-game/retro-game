@@ -6,6 +6,14 @@
 </head>
 <body>
 <div layout:fragment="content">
+  <table th:if="${error}">
+    <tr>
+      <th th:text="#{error}">Error</th>
+    </tr>
+    <tr>
+      <td class="error" th:text="${#messages.msg('flightError.' + error)}"></td>
+    </tr>
+  </table>
   <table>
     <tr>
       <th colspan="2" th:text="#{target}">Target</th>
@@ -49,7 +57,7 @@
           <label for="name" th:text="#{name}">Name</label>
         </td>
         <td>
-          <input id="name" name="name" required>
+          <input id="name" name="name" minlength="3" maxlength="16" pattern="^[A-Za-z0-9]+( ?[A-Za-z0-9])*$" required>
         </td>
       </tr>
       <tr>
