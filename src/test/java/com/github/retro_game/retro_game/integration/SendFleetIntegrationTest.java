@@ -184,6 +184,30 @@ public class SendFleetIntegrationTest extends IntegrationTest {
     assertThat(post()).hasRedirectedUrl("/flights?body=" + home);
   }
 
+  // Up to five times the points, in both directions.
+  @Test
+  public void send_noobProtectionByPoints() {
+    var points = List.of(5000, 5001, 200, 199);
+    var ranking = new HashMap<>(Map.of(alice, 1000));
+    for (var i = 0; i < points.size(); i++) {
+      var user = fixtures.user("user" + i);
+      fixtures.moon(user, 1, 1, 3 + i);
+      ranking.put(user, points.get(i));
+    }
+    fixtures.rank(ranking);
+
+    for (var mission : List.of("ATTACK", "DESTROY", "ESPIONAGE", "HOLD")) {
+      for (var position : List.of("4", "6")) {
+        assertRefused("NOOB_PROTECTION", "mission", mission, "position", position, "holdTime", "1",
+            "units[ESPIONAGE_PROBE]", "1");
+      }
+    }
+    for (var position : List.of("3", "5")) {
+      assertThat(post("mission", "ATTACK", "position", position)).as(position)
+          .hasRedirectedUrl("/flights?body=" + home);
+    }
+  }
+
   @Test
   public void send_targetOnVacation() {
     fixtures.rankEqually(alice, bob);

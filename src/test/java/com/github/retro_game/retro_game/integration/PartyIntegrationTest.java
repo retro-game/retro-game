@@ -26,6 +26,7 @@ import com.github.retro_game.retro_game.service.exception.WrongTargetUserExcepti
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Sort;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
@@ -243,20 +244,49 @@ public class PartyIntegrationTest extends IntegrationTest {
   @Test
   public void join_delaysTheParty() {
     var party = party();
+    joinAsAlice(party);
     invite(party, "carol");
-    var first = flights.only();
+    var waiting = flightRepository.findAll(Sort.by("id"));
+    assertThat(waiting).hasSize(2);
 
     assertThat(join(party, "factor", "8")).hasRedirectedUrl("/flights?body=" + carolsHome);
 
-    var second = flights.last();
-    assertThat(between(second.getDepartureAt(), second.getArrivalAt())).isEqualTo(Duration.ofSeconds(6213));
-    assertThat(between(second.getArrivalAt(), second.getReturnAt())).isEqualTo(Duration.ofSeconds(6213));
-    var delayed = flights.get(first.getId());
-    assertThat(delayed.getArrivalAt()).isEqualTo(second.getArrivalAt());
-    assertThat(between(delayed.getArrivalAt(), delayed.getReturnAt()))
-        .isEqualTo(between(first.getArrivalAt(), first.getReturnAt()));
+    var slow = flights.last();
+    assertThat(between(slow.getDepartureAt(), slow.getArrivalAt())).isEqualTo(Duration.ofSeconds(6213));
+    assertThat(between(slow.getArrivalAt(), slow.getReturnAt())).isEqualTo(Duration.ofSeconds(6213));
+    for (var before : waiting) {
+      var delayed = flights.get(before.getId());
+      assertThat(delayed.getArrivalAt()).isEqualTo(slow.getArrivalAt());
+      assertThat(between(delayed.getArrivalAt(), delayed.getReturnAt()))
+          .isEqualTo(between(before.getArrivalAt(), before.getReturnAt()));
+    }
     assertThat(eventRepository.findAll()).extracting(Event::getAt, Event::getParam)
-        .containsExactly(tuple(second.getArrivalAt(), first.getId()));
+        .containsExactly(tuple(slow.getArrivalAt(), waiting.getFirst().getId()));
+  }
+
+  // carol needs 4972 seconds: 30 % more than 3825, rounded down.
+  @Test
+  public void join_atMost30PercentLater() {
+    var party = party();
+    invite(party, "carol");
+
+    partyArrivesIn(3824);
+    assertJoinRefused(join(party), "TOO_LATE");
+    // A few seconds to spare, because the clock runs.
+    partyArrivesIn(3834);
+    assertThat(join(party)).hasRedirectedUrl("/flights?body=" + carolsHome);
+  }
+
+  // carol has one slot.
+  @Test
+  public void join_needsAFreeSlot() {
+    var party = party();
+    invite(party, "carol");
+    assertThat(join(party)).hasRedirectedUrl("/flights?body=" + carolsHome);
+
+    assertJoinRefused(join(party), "NO_MORE_FREE_SLOTS");
+
+    assertThat(flightRepository.count()).isEqualTo(2);
   }
 
   @Test
@@ -395,6 +425,11 @@ public class PartyIntegrationTest extends IntegrationTest {
   private Flight joinAsAlice(long party) {
     return flights.send(home, MissionDto.ATTACK, planetAt(1, 1, 3), Map.of(UnitKindDto.SMALL_CARGO, 1), 10, NO_CARGO,
         party);
+  }
+
+  private void partyArrivesIn(int seconds) {
+    jdbcTemplate.update("update flights set arrival_at = ?",
+        Timestamp.from(Fixtures.now().toInstant().plusSeconds(seconds)));
   }
 
   // carol sends a small cargo, 4972 seconds at full speed. The changes are names and values in turn.

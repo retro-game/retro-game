@@ -127,8 +127,9 @@ public class SecurityIntegrationTest extends IntegrationTest {
   public void vacation_blocksTheGameButNotThePages() {
     var carol = fixtures.user("carol", user -> user.setVacationUntil(Fixtures.now()));
     var planet = fixtures.planet(carol, 1, 1, 6);
-    for (var path : List.of("/body-settings/abandon", "/buildings/construct", "/flights/send", "/jump-gate/jump",
-        "/party/create", "/shipyard/build", "/technologies/research")) {
+    for (var path : List.of("/body-settings/abandon", "/buildings/construct", "/flights/recall", "/flights/send",
+        "/flights/send-missiles", "/flights/send-probes", "/jump-gate/jump", "/party/create", "/shipyard/build",
+        "/technologies/research")) {
       assertThat(mvc.post().uri(path).param("body", "" + planet).with(fixtures.signedIn(carol)).with(csrf()))
           .as(path)
           .hasStatus(HttpStatus.FORBIDDEN);

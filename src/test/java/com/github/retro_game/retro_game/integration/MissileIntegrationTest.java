@@ -223,6 +223,9 @@ public class MissileIntegrationTest extends IntegrationTest {
     fixtures.planet(carol, 1, 5, 4);
 
     assertRefused("NOOB_PROTECTION", "position", "4");
+    // bob is too strong.
+    fixtures.rank(Map.of(alice, 1000, bob, 5001));
+    assertRefused("NOOB_PROTECTION");
   }
 
   @Test

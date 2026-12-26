@@ -304,25 +304,20 @@ public class FlightIntegrationTest extends IntegrationTest {
 
   @Test
   public void hold_staysForItsTime() {
-    fixtures.rankEqually(alice, bob);
-    send(MissionDto.HOLD, 2, CoordinatesKindDto.MOON, Map.of(UnitKindDto.SMALL_CARGO, 1), 0);
+    hold(3);
 
     var arrivalAt = events.runNext();
     var holdUntil = events.runNext();
     var returnAt = events.runNext();
 
-    assertThat(between(arrivalAt, holdUntil)).isEqualTo(Duration.ofHours(1));
+    assertThat(between(arrivalAt, holdUntil)).isEqualTo(Duration.ofHours(3));
     assertThat(between(holdUntil, returnAt)).isEqualTo(SMALL_CARGO_DURATION);
     assertBackHome(UnitKind.SMALL_CARGO, 5);
   }
 
   @Test
   public void hold_canTurnBackAtOnce() {
-    fixtures.rankEqually(alice, bob);
-    assertThat(mvc.post().uri("/flights/send").param("body", "" + home).param("mission", "HOLD").param("holdTime", "0")
-        .param("galaxy", "1").param("system", "1").param("position", "2").param("kind", "MOON").param("factor", "10")
-        .param("units[SMALL_CARGO]", "1").with(fixtures.signedIn(alice)).with(csrf()))
-        .hasRedirectedUrl("/flights?body=" + home);
+    hold(0);
 
     var arrivalAt = events.runNext();
 
@@ -585,6 +580,16 @@ public class FlightIntegrationTest extends IntegrationTest {
                       double metal) {
     return flights.send(home, mission, new CoordinatesDto(1, 1, position, kind), units, 10,
         new ResourcesDto(metal, 0, 0), null);
+  }
+
+  // At bob's moon, sent from the page.
+  private void hold(int hours) {
+    fixtures.rankEqually(alice, bob);
+    assertThat(mvc.post().uri("/flights/send").param("body", "" + home).param("mission", "HOLD")
+        .param("holdTime", "" + hours).param("galaxy", "1").param("system", "1").param("position", "2")
+        .param("kind", "MOON").param("factor", "10").param("units[SMALL_CARGO]", "1")
+        .with(fixtures.signedIn(alice)).with(csrf()))
+        .hasRedirectedUrl("/flights?body=" + home);
   }
 
   private MvcTestResult recall(long user, long body, long flight) {

@@ -33,8 +33,11 @@ import java.time.Instant;
 import java.util.Collections;
 import java.util.Date;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
+import java.util.stream.LongStream;
 
 // Test data. Everything is committed.
 public class Fixtures {
@@ -199,13 +202,18 @@ public class Fixtures {
   // Gives the users the same points, so that noob protection lets them attack each other. Without a ranking
   // everyone is a noob.
   public void rankEqually(long... userIds) {
+    rank(LongStream.of(userIds).boxed().collect(Collectors.toMap(id -> id, id -> 1000)));
+  }
+
+  // Replaces the ranking: the points by user id.
+  public void rank(Map<Long, Integer> points) {
     inTransaction(() -> {
       var at = now();
       for (var kind : List.of("overall", "buildings", "technologies", "fleet", "defense")) {
-        for (var userId : userIds) {
-          jdbcTemplate.update("insert into " + kind + "_statistics (user_id, at, points, rank) values (?, ?, 1000, 1)",
-              userId, new Timestamp(at.getTime()));
-        }
+        jdbcTemplate.update("delete from " + kind + "_statistics");
+        points.forEach((userId, count) -> jdbcTemplate.update(
+            "insert into " + kind + "_statistics (user_id, at, points, rank) values (?, ?, ?, 1)", userId,
+            new Timestamp(at.getTime()), count));
       }
       statisticsCache.update(at);
     });
