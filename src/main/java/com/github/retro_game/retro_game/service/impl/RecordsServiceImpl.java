@@ -75,7 +75,7 @@ public class RecordsServiceImpl implements RecordsService {
   @Transactional(isolation = Isolation.REPEATABLE_READ)
   public void share(long bodyId, boolean buildings, boolean technologies, boolean units, boolean production,
                     boolean other) {
-    if (!buildings && !technologies && !units && !other) return;
+    if (!buildings && !technologies && !units && !production && !other) return;
 
     var userId = CustomUser.getCurrentUserId();
     var user = userRepository.getReferenceById(userId);
