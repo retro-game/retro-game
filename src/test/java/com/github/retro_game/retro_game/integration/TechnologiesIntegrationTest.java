@@ -31,6 +31,7 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.assertj.core.api.Assertions.within;
+import static org.awaitility.Awaitility.await;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 
 // The research queue from the player's request to the finished technology. A user has one queue for all planets, and
@@ -306,6 +307,51 @@ public class TechnologiesIntegrationTest extends IntegrationTest {
   }
 
   @Test
+  public void cancelAndMove_refundPaysOnTheSamePlanet() {
+    // Enough for either technology, but not for both.
+    var planet = planet(5, 1, new Resources(0, 800, 600));
+    research(planet, TechnologyKindDto.ENERGY_TECHNOLOGY);
+    research(planet, TechnologyKindDto.COMPUTER_TECHNOLOGY);
+    assertNextCanStart();
+    act(planet, "move-down", 1);
+    act(planet, "cancel", 1);
+    assertQueue(TechnologyKind.ENERGY_TECHNOLOGY);
+    act(planet, "cancel", 2);
+
+    // The refund for home would pay for this one.
+    var poor = planet(6, 1, new Resources(0, 0, 300));
+    research(home, TechnologyKindDto.ENERGY_TECHNOLOGY);
+    research(poor, TechnologyKindDto.COMPUTER_TECHNOLOGY);
+    assertNextCannotStart(TechnologyQueueErrorDto.NOT_ENOUGH_RESOURCES);
+  }
+
+  // The graviton technology costs nothing, so it takes one second, and the scheduler thread finishes it.
+  @Test
+  public void graviton_startsWithEnoughEnergy() {
+    var labs = fixtures.planet(alice, 1, 1, 4, body -> body.setBuildings(
+        Map.of(BuildingKind.RESEARCH_LAB, 12, BuildingKind.SOLAR_PLANT, 90)));
+    research(labs, TechnologyKindDto.GRAVITON_TECHNOLOGY);
+    awaitGraviton(1);
+
+    research(home, TechnologyKindDto.ENERGY_TECHNOLOGY);
+    research(labs, TechnologyKindDto.GRAVITON_TECHNOLOGY);
+    assertNextCanStart();
+    act(home, "move-down", 1);
+    awaitGraviton(2);
+
+    // The energy technology is running again.
+    research(labs, TechnologyKindDto.GRAVITON_TECHNOLOGY);
+    act(home, "cancel", 2);
+    awaitGraviton(3);
+    assertIdle();
+
+    research(home, TechnologyKindDto.ENERGY_TECHNOLOGY);
+    research(labs, TechnologyKindDto.GRAVITON_TECHNOLOGY);
+    events.runNext();
+    assertQueue(TechnologyKind.GRAVITON_TECHNOLOGY);
+  }
+
+  @Test
   public void cancelAndMove_nextLabTooSmall() {
     research(home, TechnologyKindDto.ENERGY_TECHNOLOGY);
     research(colony, TechnologyKindDto.ESPIONAGE_TECHNOLOGY);
@@ -430,6 +476,18 @@ public class TechnologiesIntegrationTest extends IntegrationTest {
   }
 
   @Test
+  public void page_countsTheQueueInCost() {
+    research(home, TechnologyKindDto.ENERGY_TECHNOLOGY);
+
+    fixtures.actAs(alice);
+    assertThat(technologyService.getTechnologiesAndQueuePair(home).technologies())
+        .filteredOn(technology -> technology.kind() == TechnologyKindDto.ENERGY_TECHNOLOGY)
+        .extracting(TechnologyDto::currentLevel, TechnologyDto::futureLevel,
+            technology -> technology.cost().getCrystal())
+        .containsExactly(tuple(0, 1, 1600.0));
+  }
+
+  @Test
   public void errors_haveAMessage() {
     for (var error : TechnologyQueueErrorDto.values()) {
       assertThat(mvc.get().uri("/technologies").param("body", "" + home).param("error", error.name())
@@ -440,9 +498,13 @@ public class TechnologiesIntegrationTest extends IntegrationTest {
   }
 
   private long planet(int position, int labLevel, double resources) {
+    return planet(position, labLevel, new Resources(resources, resources, resources));
+  }
+
+  private long planet(int position, int labLevel, Resources resources) {
     return fixtures.planet(alice, 1, 1, position, body -> {
       body.setBuildings(Map.of(BuildingKind.RESEARCH_LAB, labLevel));
-      body.setResources(new Resources(resources, resources, resources));
+      body.setResources(resources);
     });
   }
 
@@ -479,6 +541,18 @@ public class TechnologiesIntegrationTest extends IntegrationTest {
         .containsExactly(false, false);
     assertRefused(home, "cancel", 1, error);
     assertRefused(home, "move-down", 1, error);
+  }
+
+  // The second entry can take the place of the first.
+  private void assertNextCanStart() {
+    assertThat(shownQueue().getFirst())
+        .extracting(TechnologyQueueEntryDto::downMovable, TechnologyQueueEntryDto::cancelable)
+        .containsExactly(true, true);
+  }
+
+  private void awaitGraviton(int level) {
+    await().atMost(Duration.ofSeconds(5)).untilAsserted(() ->
+        assertThat(user().getTechnologyLevel(TechnologyKind.GRAVITON_TECHNOLOGY)).isEqualTo(level));
   }
 
   private void assertOffersWhatIsAccepted(long body) {

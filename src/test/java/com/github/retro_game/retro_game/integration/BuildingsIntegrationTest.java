@@ -4,6 +4,7 @@ import com.github.retro_game.retro_game.dto.BuildingDto;
 import com.github.retro_game.retro_game.dto.BuildingKindDto;
 import com.github.retro_game.retro_game.dto.BuildingQueueEntryDto;
 import com.github.retro_game.retro_game.dto.BuildingQueueErrorDto;
+import com.github.retro_game.retro_game.dto.ResourcesDto;
 import com.github.retro_game.retro_game.entity.Body;
 import com.github.retro_game.retro_game.entity.BuildingKind;
 import com.github.retro_game.retro_game.entity.BuildingQueueAction;
@@ -14,6 +15,7 @@ import com.github.retro_game.retro_game.entity.TechnologyKind;
 import com.github.retro_game.retro_game.repository.BodyRepository;
 import com.github.retro_game.retro_game.repository.EventRepository;
 import com.github.retro_game.retro_game.service.BuildingsService;
+import com.github.retro_game.retro_game.service.DetailsService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -36,6 +38,8 @@ public class BuildingsIntegrationTest extends IntegrationTest {
 
   @Autowired
   private BuildingsService buildingsService;
+  @Autowired
+  private DetailsService detailsService;
   @Autowired
   private BodyRepository bodyRepository;
   @Autowired
@@ -125,6 +129,14 @@ public class BuildingsIntegrationTest extends IntegrationTest {
     // An hour gives 20 + 30 * 10 * 1.1^10.
     assertThat(body(planet).getResources().getMetal()).isCloseTo(metal + 798 * 6225 / 3600.0, within(0.001));
     assertThat(body(planet).getUpdatedAt()).isEqualTo(finishedAt);
+  }
+
+  @Test
+  public void construct_withNaniteFactories() {
+    var planet = planet(Map.of(BuildingKind.NANITE_FACTORY, 2));
+    construct(planet, BuildingKindDto.METAL_MINE);
+    // Each level halves the time: 108 / 4.
+    assertThat(runningTime(planet)).isEqualTo(Duration.ofSeconds(27));
   }
 
   @Test
@@ -292,6 +304,10 @@ public class BuildingsIntegrationTest extends IntegrationTest {
   @Test
   public void destroy_costsTheLevelBelow() {
     var planet = planet(Map.of(BuildingKind.ROBOTICS_FACTORY, 2));
+    fixtures.actAs(alice);
+    var details = detailsService.getBuildingDetails(planet, BuildingKindDto.ROBOTICS_FACTORY);
+    assertThat(details.getDestructionCost()).usingRecursiveComparison().isEqualTo(new ResourcesDto(400, 120, 200));
+    assertThat(details.getDestructionTime()).isEqualTo(249);
 
     destroy(planet, BuildingKindDto.ROBOTICS_FACTORY);
 
@@ -302,6 +318,25 @@ public class BuildingsIntegrationTest extends IntegrationTest {
     events.runNext();
 
     assertThat(body(planet).getBuildingLevel(BuildingKind.ROBOTICS_FACTORY)).isEqualTo(1);
+    assertIdle(planet);
+  }
+
+  @Test
+  public void destroy_finishesWhenThePageSays() {
+    var planet = planet(Map.of(BuildingKind.ROBOTICS_FACTORY, 3, BuildingKind.METAL_MINE, 2));
+    destroy(planet, BuildingKindDto.METAL_MINE);
+    destroy(planet, BuildingKindDto.ROBOTICS_FACTORY);
+    assertThat(mvc.get().uri("/overview").param("body", "" + planet).with(fixtures.signedIn(alice)))
+        .hasStatusOk()
+        .bodyText().contains("Metal Mine (1)");
+
+    var queue = shownQueue(planet);
+    var metalMineAt = events.runNext();
+    assertResources(planet, RICH - 60 - 800, RICH - 15 - 240, RICH - 400);
+    var roboticsFactoryAt = events.runNext();
+
+    assertThat(queue).extracting(entry -> entry.finishAt().toInstant())
+        .containsExactly(metalMineAt.toInstant(), roboticsFactoryAt.toInstant());
     assertIdle(planet);
   }
 
@@ -433,6 +468,52 @@ public class BuildingsIntegrationTest extends IntegrationTest {
   }
 
   @Test
+  public void cancelAndMove_demolitions() {
+    var planet = planet(Map.of(BuildingKind.ROBOTICS_FACTORY, 3, BuildingKind.METAL_MINE, 2));
+    destroy(planet, BuildingKindDto.ROBOTICS_FACTORY);
+    destroy(planet, BuildingKindDto.METAL_MINE);
+    assertResources(planet, RICH - 800, RICH - 240, RICH - 400);
+
+    act(planet, "move-down", 1);
+    assertQueue(planet, BuildingKind.METAL_MINE, BuildingKind.ROBOTICS_FACTORY);
+    assertResources(planet, RICH - 60, RICH - 15, RICH);
+
+    act(planet, "cancel", 1);
+    assertQueue(planet, BuildingKind.ROBOTICS_FACTORY);
+    assertResources(planet, RICH - 800, RICH - 240, RICH - 400);
+
+    act(planet, "cancel", 2);
+    assertResources(planet, RICH, RICH, RICH);
+    assertIdle(planet);
+  }
+
+  @Test
+  public void cancelAndMove_refundPaysForTheNext() {
+    // Enough for either mine, but not for both.
+    var planet = fixtures.planet(alice, 1, 1, 1, body -> body.setResources(new Resources(60, 24, 0)));
+    construct(planet, BuildingKindDto.METAL_MINE);
+    construct(planet, BuildingKindDto.CRYSTAL_MINE);
+    assertNextCanStart(planet);
+
+    act(planet, "move-down", 1);
+    assertQueue(planet, BuildingKind.CRYSTAL_MINE, BuildingKind.METAL_MINE);
+    act(planet, "cancel", 1);
+    assertQueue(planet, BuildingKind.METAL_MINE);
+  }
+
+  @Test
+  public void move_nextHasItsEnergy() {
+    // The terraformer needs 1000 energy.
+    var planet = planet(Map.of(BuildingKind.NANITE_FACTORY, 1, BuildingKind.SOLAR_PLANT, 15));
+    construct(planet, BuildingKindDto.METAL_MINE);
+    construct(planet, BuildingKindDto.TERRAFORMER);
+    assertNextCanStart(planet);
+
+    act(planet, "move-down", 1);
+    assertQueue(planet, BuildingKind.TERRAFORMER, BuildingKind.METAL_MINE);
+  }
+
+  @Test
   public void cancelAndMove_refused() {
     var planet = planet(Map.of(BuildingKind.ROBOTICS_FACTORY, 1));
     construct(planet, BuildingKindDto.ROBOTICS_FACTORY);
@@ -559,6 +640,56 @@ public class BuildingsIntegrationTest extends IntegrationTest {
     }));
   }
 
+  // The details page has the only button for a demolition.
+  @Test
+  public void detailsPage_offersWhatIsAccepted() {
+    var levels = Map.of(BuildingKind.ROBOTICS_FACTORY, 2, BuildingKind.METAL_MINE, 1, BuildingKind.TERRAFORMER, 1);
+    var rich = planet(levels);
+    assertOffersAcceptedDemolitions(rich);
+    destroy(rich, BuildingKindDto.METAL_MINE);
+    assertOffersAcceptedDemolitions(rich);
+    for (var i = 0; i < 9; i++) {
+      construct(rich, BuildingKindDto.METAL_MINE);
+    }
+    assertOffersAcceptedDemolitions(rich);
+
+    // Enough for the metal mine, but not for the robotics factory.
+    var poor = fixtures.planet(alice, 1, 1, 2, body -> {
+      body.setBuildings(levels);
+      body.setResources(new Resources(60, 15, 0));
+    });
+    assertOffersAcceptedDemolitions(poor);
+    // Behind a running entry the resources don't matter yet.
+    destroy(poor, BuildingKindDto.METAL_MINE);
+    assertOffersAcceptedDemolitions(poor);
+  }
+
+  @Test
+  public void page_countsTheQueueInCostAndTime() {
+    var planet = planet(Map.of());
+    construct(planet, BuildingKindDto.ROBOTICS_FACTORY);
+
+    fixtures.actAs(alice);
+    // The second level, built with the first: 1.44 * (800 + 240) / 2.
+    assertThat(buildingsService.getBuildingsAndQueuePair(planet).buildings())
+        .filteredOn(building -> building.kind() == BuildingKindDto.ROBOTICS_FACTORY)
+        .extracting(BuildingDto::currentLevel, BuildingDto::futureLevel, building -> building.cost().getMetal(),
+            BuildingDto::constructionTime)
+        .containsExactly(tuple(0, 1, 800.0, 748L));
+  }
+
+  @Test
+  public void empirePage_countsTheQueue() {
+    var planet = planet(Map.of(BuildingKind.ROBOTICS_FACTORY, 7));
+    construct(planet, BuildingKindDto.ROBOTICS_FACTORY);
+    destroy(planet, BuildingKindDto.ROBOTICS_FACTORY);
+    destroy(planet, BuildingKindDto.ROBOTICS_FACTORY);
+
+    assertThat(mvc.get().uri("/empire").param("body", "" + planet).with(fixtures.signedIn(alice)))
+        .hasStatusOk()
+        .bodyText().contains("7 → 6");
+  }
+
   @Test
   public void errors_haveAMessage() {
     var planet = planet(Map.of());
@@ -629,6 +760,13 @@ public class BuildingsIntegrationTest extends IntegrationTest {
     assertRefused(body, "move-down", 1, error);
   }
 
+  // The second entry can take the place of the first.
+  private void assertNextCanStart(long body) {
+    assertThat(shownQueue(body).getFirst())
+        .extracting(BuildingQueueEntryDto::downMovable, BuildingQueueEntryDto::cancelable)
+        .containsExactly(true, true);
+  }
+
   private void assertOffersWhatIsAccepted(long body) {
     fixtures.actAs(alice);
     var offered = buildingsService.getBuildingsAndQueuePair(body).buildings().stream()
@@ -642,6 +780,22 @@ public class BuildingsIntegrationTest extends IntegrationTest {
       }
     }
     assertThat(offered).containsExactlyInAnyOrderElementsOf(accepted);
+  }
+
+  private void assertOffersAcceptedDemolitions(long body) {
+    for (var kind : BuildingKindDto.values()) {
+      assertThat(mvc.get().uri("/details/building").param("body", "" + body).param("kind", "" + kind)
+          .with(fixtures.signedIn(alice)))
+          .as("%s", kind).hasStatusOk();
+      fixtures.actAs(alice);
+      var offered = detailsService.getBuildingDetails(body, kind).isCanDestroyNow();
+      var accepted = "/buildings?body=%d".formatted(body)
+          .equals(request(alice, body, "destroy", kind).getResponse().getRedirectedUrl());
+      assertThat(offered).as("%s", kind).isEqualTo(accepted);
+      if (accepted) {
+        act(body, "cancel", body(body).getBuildingQueue().lastKey());
+      }
+    }
   }
 
   private MvcTestResult request(long userId, long body, String action, Object argument) {
