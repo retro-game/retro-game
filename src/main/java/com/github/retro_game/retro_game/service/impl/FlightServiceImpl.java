@@ -1107,7 +1107,8 @@ class FlightServiceImpl implements FlightServiceInternal {
       long c = capacity - (harvestedMetal + harvestedCrystal);
       assert c >= 0;
       if (c > 0) {
-        assert remainingMetal == 0 || remainingCrystal == 0;
+        // An odd capacity leaves one unit, even when there is enough of both.
+        assert c == 1 || remainingMetal == 0 || remainingCrystal == 0;
         if (remainingMetal > 0) {
           long tmp = Math.min(c, remainingMetal);
           harvestedMetal += tmp;

@@ -293,11 +293,13 @@ public class FlightIntegrationTest extends IntegrationTest {
   // Half of the room is for each, unless there is too little of one.
   @Test
   public void harvest_sharesTheRoom() {
-    // The 1000 metal on board take room from the recyclers, unless another ship has enough.
-    assertHarvest(Map.of(UnitKindDto.RECYCLER, 2), 100000, 100000, 19500, 19500);
-    assertHarvest(Map.of(UnitKindDto.RECYCLER, 2, UnitKindDto.SMALL_CARGO, 1), 100000, 100000, 20000, 20000);
-    assertHarvest(Map.of(UnitKindDto.RECYCLER, 2), 300, 100000, 300, 38700);
-    assertHarvest(Map.of(UnitKindDto.RECYCLER, 2), 300, 200, 300, 200);
+    // The metal on board takes room from the recyclers, unless another ship has enough.
+    assertHarvest(Map.of(UnitKindDto.RECYCLER, 2), 1000, 100000, 100000, 19500, 19500);
+    assertHarvest(Map.of(UnitKindDto.RECYCLER, 2, UnitKindDto.SMALL_CARGO, 1), 1000, 100000, 100000, 20000, 20000);
+    assertHarvest(Map.of(UnitKindDto.RECYCLER, 2), 1000, 300, 100000, 300, 38700);
+    assertHarvest(Map.of(UnitKindDto.RECYCLER, 2), 1000, 300, 200, 300, 200);
+    // The odd unit is metal.
+    assertHarvest(Map.of(UnitKindDto.RECYCLER, 2), 1001, 100000, 100000, 19500, 19499);
   }
 
   @Test
@@ -617,16 +619,17 @@ public class FlightIntegrationTest extends IntegrationTest {
     return settled;
   }
 
-  private void assertHarvest(Map<UnitKindDto, Integer> units, long metal, long crystal, long harvestedMetal,
-                             long harvestedCrystal) {
+  // The fleet leaves with the cargo, in metal, for a debris field of so much metal and crystal.
+  private void assertHarvest(Map<UnitKindDto, Integer> units, long cargo, long metal, long crystal,
+                             long harvestedMetal, long harvestedCrystal) {
     fixtures.inTransaction(() -> debrisFieldRepository.save(
         new DebrisField(new DebrisFieldKey(1, 1, 2), Fixtures.now(), Fixtures.now(), metal, crystal)));
     harvestReportRepository.deleteAll();
-    send(MissionDto.HARVEST, 2, CoordinatesKindDto.DEBRIS_FIELD, units, 1000);
+    send(MissionDto.HARVEST, 2, CoordinatesKindDto.DEBRIS_FIELD, units, cargo);
 
     var arrivalAt = events.runNext();
 
-    assertResources(flights.only().getResources(), 1000 + harvestedMetal, harvestedCrystal, 0);
+    assertResources(flights.only().getResources(), cargo + harvestedMetal, harvestedCrystal, 0);
     var debris = debrisFieldRepository.findById(new DebrisFieldKey(1, 1, 2)).orElseThrow();
     assertThat(debris).extracting(DebrisField::getMetal, DebrisField::getCrystal, DebrisField::getUpdatedAt)
         .containsExactly(metal - harvestedMetal, crystal - harvestedCrystal, arrivalAt);
