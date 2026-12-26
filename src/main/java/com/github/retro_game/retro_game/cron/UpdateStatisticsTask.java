@@ -5,14 +5,20 @@ import com.github.retro_game.retro_game.entity.UnitKind;
 import com.github.retro_game.retro_game.model.building.BuildingItem;
 import com.github.retro_game.retro_game.model.technology.TechnologyItem;
 import com.github.retro_game.retro_game.model.unit.UnitItem;
+import com.github.retro_game.retro_game.repository.BodyRepository;
+import com.github.retro_game.retro_game.service.impl.BodyServiceInternal;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.ConcurrencyFailureException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
 
-import java.sql.Date;
 import java.time.Instant;
+import java.util.Date;
 import java.util.Locale;
 import java.util.Map;
 import java.util.StringJoiner;
@@ -22,15 +28,24 @@ class UpdateStatisticsTask {
   private static final Logger logger = LoggerFactory.getLogger(UpdateStatisticsTask.class);
   private final JdbcTemplate jdbcTemplate;
   private final StatisticsCache statisticsCache;
+  private final BodyRepository bodyRepository;
+  private final BodyServiceInternal bodyServiceInternal;
+  private final TransactionTemplate transactionTemplate;
   private final String updateBuildingsStatisticsSql;
   private final String updateTechnologiesStatisticsSql;
   private final String updateFleetStatisticsSql;
   private final String updateDefenseStatisticsSql;
   private final String updateOverallStatisticsSql;
 
-  public UpdateStatisticsTask(JdbcTemplate jdbcTemplate, StatisticsCache statisticsCache) {
+  public UpdateStatisticsTask(JdbcTemplate jdbcTemplate, StatisticsCache statisticsCache,
+                              BodyRepository bodyRepository, BodyServiceInternal bodyServiceInternal,
+                              PlatformTransactionManager platformTransactionManager) {
     this.jdbcTemplate = jdbcTemplate;
     this.statisticsCache = statisticsCache;
+    this.bodyRepository = bodyRepository;
+    this.bodyServiceInternal = bodyServiceInternal;
+    transactionTemplate = new TransactionTemplate(platformTransactionManager);
+    transactionTemplate.setIsolationLevel(TransactionDefinition.ISOLATION_REPEATABLE_READ);
     updateBuildingsStatisticsSql = createUpdateBuildingsStatisticsSql();
     updateTechnologiesStatisticsSql = createUpdateTechnologiesStatisticsSql();
     updateFleetStatisticsSql = createUpdateUnitsStatisticsSql("fleet", UnitItem.getFleet());
@@ -158,16 +173,21 @@ class UpdateStatisticsTask {
   @Scheduled(cron = "0 0 0,8,16 * * *")
   private void update() {
     long now = Instant.now().getEpochSecond();
+    var at = Date.from(Instant.ofEpochSecond(now));
 
-    // The order is important, the overall statistics must be the last one.
-    jdbcTemplate.update(updateBuildingsStatisticsSql, now);
-    jdbcTemplate.update(updateTechnologiesStatisticsSql, now);
-    jdbcTemplate.update(updateFleetStatisticsSql, now);
-    jdbcTemplate.update(updateDefenseStatisticsSql, now);
-    jdbcTemplate.update(updateOverallStatisticsSql, now, now);
+    updateShipyards(at);
+
+    transactionTemplate.executeWithoutResult(status -> {
+      // The order is important, the overall statistics must be the last one.
+      jdbcTemplate.update(updateBuildingsStatisticsSql, now);
+      jdbcTemplate.update(updateTechnologiesStatisticsSql, now);
+      jdbcTemplate.update(updateFleetStatisticsSql, now);
+      jdbcTemplate.update(updateDefenseStatisticsSql, now);
+      jdbcTemplate.update(updateOverallStatisticsSql, now, now);
+    });
     logger.info("Statistics updated");
 
-    statisticsCache.update(Date.from(Instant.ofEpochSecond(now)));
+    statisticsCache.update(at);
     logger.info("Rankings updated");
 
     var prefixes = new String[]{"overall", "buildings", "technologies", "fleet", "defense"};
@@ -179,5 +199,17 @@ class UpdateStatisticsTask {
       jdbcTemplate.update(String.format(sql, prefix), now, now);
     }
     logger.info("Old statistics deleted");
+  }
+
+  // Finished units are stored only when their body is updated, and the statistics count the stored ones.
+  private void updateShipyards(Date at) {
+    for (var bodyId : bodyRepository.findIdsByShipyardStartAtIsNotNullOrderById()) {
+      try {
+        transactionTemplate.executeWithoutResult(status -> bodyRepository.findById(bodyId)
+            .ifPresent(body -> bodyServiceInternal.updateResourcesAndShipyard(body, at)));
+      } catch (ConcurrencyFailureException e) {
+        logger.info("Updating shipyard for statistics skipped, the body has just changed: bodyId={}", bodyId);
+      }
+    }
   }
 }
