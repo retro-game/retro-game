@@ -2,6 +2,7 @@ package com.github.retro_game.retro_game.integration;
 
 import com.github.retro_game.retro_game.dto.CoordinatesDto;
 import com.github.retro_game.retro_game.dto.CoordinatesKindDto;
+import com.github.retro_game.retro_game.dto.FlightErrorDto;
 import com.github.retro_game.retro_game.dto.MissionDto;
 import com.github.retro_game.retro_game.dto.ResourcesDto;
 import com.github.retro_game.retro_game.dto.SendFleetParamsDto;
@@ -287,6 +288,16 @@ public class FlightIntegrationTest extends IntegrationTest {
     assertBackHome(UnitKind.SMALL_CARGO, 5);
     assertThat(body(home).getResources().getMetal()).isEqualTo(10000);
     assertResources(body(target), 4000, 2000, 1000);
+  }
+
+  @Test
+  public void errors_haveAMessage() {
+    for (var error : FlightErrorDto.values()) {
+      assertThat(mvc.get().uri("/flights").param("body", "" + home).param("error", "" + error)
+          .with(fixtures.signedIn(alice))).as("" + error)
+          .hasStatusOk()
+          .bodyText().contains("<td class=\"error\">").doesNotContain("??");
+    }
   }
 
   // From home to 1:1, at full speed, with an hour to hold.

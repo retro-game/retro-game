@@ -6,6 +6,7 @@ import com.github.retro_game.retro_game.cache.UserInfoCache;
 import com.github.retro_game.retro_game.dto.*;
 import com.github.retro_game.retro_game.entity.*;
 import com.github.retro_game.retro_game.repository.BodyRepository;
+import com.github.retro_game.retro_game.repository.PartyRepository;
 import com.github.retro_game.retro_game.repository.UserRepository;
 import com.github.retro_game.retro_game.security.CustomUser;
 import com.github.retro_game.retro_game.service.exception.*;
@@ -61,6 +62,7 @@ class BodyServiceImpl implements BodyServiceInternal {
   private final BodyInfoCache bodyInfoCache;
   private final UserInfoCache userInfoCache;
   private final BodyRepository bodyRepository;
+  private final PartyRepository partyRepository;
   private final UserRepository userRepository;
   private BuildingsServiceInternal buildingsServiceInternal;
   private FlightServiceInternal flightServiceInternal;
@@ -91,6 +93,7 @@ class BodyServiceImpl implements BodyServiceInternal {
                          BodyInfoCache bodyInfoCache,
                          UserInfoCache userInfoCache,
                          BodyRepository bodyRepository,
+                         PartyRepository partyRepository,
                          UserRepository userRepository) {
     this.platformTransactionManager = platformTransactionManager;
     this.entityManager = entityManager;
@@ -115,6 +118,7 @@ class BodyServiceImpl implements BodyServiceInternal {
     this.bodyInfoCache = bodyInfoCache;
     this.userInfoCache = userInfoCache;
     this.bodyRepository = bodyRepository;
+    this.partyRepository = partyRepository;
     this.userRepository = userRepository;
   }
 
@@ -864,6 +868,9 @@ class BodyServiceImpl implements BodyServiceInternal {
     if (flightServiceInternal.existsByStartOrTargetIn(bodies)) {
       throw new FlightsExistException();
     }
+
+    // Parties without flights, left by older versions.
+    bodies.forEach(b -> partyRepository.deleteAll(partyRepository.findByTargetBody(b)));
 
     bodies.forEach(this::delete);
 

@@ -19,7 +19,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.util.Collections;
+import java.util.Date;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
@@ -100,14 +102,20 @@ class PartyServiceImpl implements PartyService {
     }
 
     if (flight.getArrivalAt() == null) {
-      logger.warn("Creating party failed, flight already recalled: userId={} flightId={} partyId={}", userId, flightId,
-          flight.getParty().getId());
+      logger.warn("Creating party failed, flight already recalled: userId={} flightId={}", userId, flightId);
       throw new FlightAlreadyRecalledException();
     }
 
+    // A returning fleet doesn't end its party, so the party would stay forever.
+    Date now = Date.from(Instant.ofEpochSecond(Instant.now().getEpochSecond()));
+    if (!flight.getArrivalAt().after(now)) {
+      logger.warn("Creating party failed, flight arrived: userId={} flightId={}", userId, flightId);
+      throw new FlightArrivedException();
+    }
+
     if (flight.getMission() != Mission.ATTACK && flight.getMission() != Mission.DESTROY) {
-      logger.warn("Creating party failed, wrong mission: userId={} flightId={} partyId={} mission={}", userId, flightId,
-          flight.getParty().getId(), flight.getMission());
+      logger.warn("Creating party failed, wrong mission: userId={} flightId={} mission={}", userId, flightId,
+          flight.getMission());
       throw new WrongMissionException();
     }
 
