@@ -113,7 +113,7 @@ class UpdateStatisticsTask {
         "                     sum(" + joiner + ") as points" +
         "                from bodies b" +
         "            group by b.user_id" +
-        "               union" +
+        "               union all" +
         "              select f.start_user_id as user_id," +
         "                     sum(" + joiner + ") as points" +
         "                from flights f" +
